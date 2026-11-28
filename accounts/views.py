@@ -72,8 +72,10 @@ def register_view(request):
 
 @login_required
 def logout_view(request):
-    logout(request)
-    messages.success(request, "You have been logged out.")
+    # GET must be safe: only POST actually logs the user out.
+    if request.method == "POST":
+        logout(request)
+        messages.success(request, "You have been logged out.")
     return redirect("accounts:login")
 
 
