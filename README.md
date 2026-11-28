@@ -160,11 +160,20 @@ end through every layer of the system:
    as the admin to set up the company; employees join using the company code shown
    on the admin Company page.
 
-7. Run the automated tests (an in-memory SQLite test database is used, so
-   Supabase data is not affected):
+7. Run the automated test suite (uses a fast isolated SQLite test database; production/Supabase data is completely unaffected):
 
    ```bash
+   # Run all 148 automated tests
    python manage.py test
+
+   # Run core feature hardening tests only
+   python manage.py test assets.tests.CoreFeatureHardeningTests
+
+   # Run custom 404/500/403 error page tests
+   python manage.py test assets.tests.ErrorPageTests
+
+   # Run standard feature regression tests (accounts)
+   python manage.py test accounts.tests.StandardFeatureRegressionTests
    ```
 
 ## Test Accounts
@@ -176,6 +185,8 @@ end through every layer of the system:
 
 ## Documentation
 
+- `docs/AssetTrack-Bucog-KenEdrian-G1-PD3.pdf` — Project Development 3 Hardening Report (PDF).
+- `docs/AssetTrack-Bucog-KenEdrian-G1-PD3.docx` — Project Development 3 Hardening Report (editable source).
 - `docs/AssetTrack-Bucog-KenEdrian-G1-PD2.pdf` — Project Development 2
   Implementation / Completion Report.
 - `docs/AssetTrack-Bucog-KenEdrian-G1-PD2-filled.docx` — editable report source.

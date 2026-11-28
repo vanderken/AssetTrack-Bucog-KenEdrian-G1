@@ -10,7 +10,7 @@ from accounts.models import User, Company
 from assets.models import Device, Category, Checkout, SystemSettings
 from assets.forms import DeviceForm, CheckoutAssignForm, CheckoutRequestForm, DEFAULT_CATEGORIES
 from assettrack import urls as project_urls
-from assettrack.views import page_not_found, server_error
+from assettrack.views import page_not_found, server_error, permission_denied
 
 
 class CategoryAndDeviceFormTests(TestCase):
@@ -460,6 +460,7 @@ class ErrorPageTests(TestCase):
     """Custom 404/500 pages must replace Django's technical debug pages."""
 
     def test_urlconf_declares_custom_error_handlers(self):
+        self.assertEqual(project_urls.handler403, "assettrack.views.permission_denied")
         self.assertEqual(project_urls.handler404, "assettrack.views.page_not_found")
         self.assertEqual(project_urls.handler500, "assettrack.views.server_error")
 
@@ -478,7 +479,7 @@ class ErrorPageTests(TestCase):
         # the function reference captured in assets.urls at import time.
         import types
         from django.urls import path
-        from assettrack.views import page_not_found, server_error
+        from assettrack.views import page_not_found, server_error, permission_denied
 
         def boom(request):
             raise RuntimeError("something broke")
@@ -500,6 +501,8 @@ class ErrorPageTests(TestCase):
     def test_error_views_return_correct_status_codes_directly(self):
         from django.test import RequestFactory
         factory = RequestFactory()
+        response403 = permission_denied(factory.get("/forbidden/"), Exception("denied"))
+        self.assertEqual(response403.status_code, 403)
         response404 = page_not_found(factory.get("/missing/"), Exception("not found"))
         self.assertEqual(response404.status_code, 404)
         response500 = server_error(factory.get("/error/"))
