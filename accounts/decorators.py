@@ -10,6 +10,12 @@ def role_required(*roles):
         def wrapped(request, *args, **kwargs):
             if request.user.role not in roles:
                 raise PermissionDenied
+            if "admin" in roles and request.user.role == "admin":
+                has_company = request.user.company_id or request.user.administered_companies.exists()
+                allowed = {"admin_dashboard", "company_registration_request"}
+                if not has_company and view_func.__name__ not in allowed:
+                    from django.shortcuts import redirect
+                    return redirect("accounts:admin_dashboard")
             return view_func(request, *args, **kwargs)
         return wrapped
     return decorator

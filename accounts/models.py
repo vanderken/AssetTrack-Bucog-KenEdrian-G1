@@ -20,10 +20,12 @@ class Company(models.Model):
         null=True,
         blank=True,
     )
+    is_active = models.BooleanField(default=True, verbose_name="Active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        verbose_name_plural = "Companies"
         constraints = [
             models.UniqueConstraint(
                 Lower("code"), name="company_code_case_insensitive_unique"
@@ -130,3 +132,27 @@ class CompanyMembershipRequest(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.request_type} - {self.status}"
+
+
+class CompanyRegistrationRequest(models.Model):
+    STATUS_PENDING = "pending"
+    STATUS_APPROVED = "approved"
+    STATUS_REJECTED = "rejected"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_REJECTED, "Rejected"),
+    ]
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="company_registration")
+    company_name = models.CharField(max_length=200)
+    address = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.company_name} - {self.get_status_display()}"
