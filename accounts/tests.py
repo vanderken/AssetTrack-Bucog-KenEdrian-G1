@@ -1,3 +1,4 @@
+from django.contrib.messages import get_messages
 from django.test import TestCase, Client
 from django.urls import reverse
 from .models import User, Company, CompanyMembershipRequest
@@ -287,3 +288,126 @@ class CompanyManagementTests(TestCase):
         data = json.loads(response.content.decode("utf-8"))
         self.assertTrue(data["csrf_failed"])
         self.assertTrue(len(data["csrf_token"]) > 0)
+
+
+class StandardFeatureRegressionTests(TestCase):
+    """Project Development 1 standard features must keep working under hardening."""
+
+    def setUp(self):
+        self.employee = User.objects.create_user(
+            username="emp_regress",
+            email="emp_regress@example.com",
+            password="AssetTrack123!",
+            role=User.ROLE_EMPLOYEE,
+        )
+        self.admin = User.objects.create_user(
+            username="admin_regress",
+            email="admin_regress@example.com",
+            password="AssetTrack123!",
+            role=User.ROLE_ADMIN,
+        )
+        self.client = Client()
+
+    def flash_messages(self, response):
+        return [m.message for m in get_messages(response.wsgi_request)]
+
+    def test_register_valid_input_creates_employee_account(self):
+        before = User.objects.count()
+        response = self.client.post(reverse("accounts:register"), {
+            "username": "new_employee",
+            "first_name": "New",
+            "last_name": "Employee",
+            "email": "new_employee@example.com",
+            "password1": "AssetTrack123!",
+            "password2": "AssetTrack123!",
+        })
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.assertEqual(User.objects.count(), before + 1)
+        user = User.objects.get(username="new_employee")
+        self.assertEqual(user.role, User.ROLE_EMPLOYEE)
+        messages = self.flash_messages(response)
+        self.assertTrue(any("Account created successfully" in m for m in messages), messages)
+
+    def test_register_rejects_duplicate_username(self):
+        User.objects.create_user(username="dup", email="dup@example.com", password="AssetTrack123!")
+        before = User.objects.count()
+        response = self.client.post(reverse("accounts:register"), {
+            "username": "dup", "first_name": "Dup", "last_name": "User",
+            "email": "dup2@example.com", "password1": "AssetTrack123!", "password2": "AssetTrack123!",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("This username is already taken.", response.context["form"].errors["username"])
+        self.assertEqual(User.objects.count(), before)
+
+    def test_register_rejects_duplicate_email(self):
+        User.objects.create_user(username="dup_a", email="shared@example.com", password="AssetTrack123!")
+        response = self.client.post(reverse("accounts:register"), {
+            "username": "dup_b", "first_name": "Dup", "last_name": "User",
+            "email": "SHARED@example.com", "password1": "AssetTrack123!", "password2": "AssetTrack123!",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("An account with this email already exists.", response.context["form"].errors["email"])
+
+    def test_login_valid_credentials_sets_session(self):
+        response = self.client.post(reverse("accounts:login"), {
+            "username": "emp_regress", "password": "AssetTrack123!",
+        }, follow=True)
+        self.assertRedirects(response, reverse("accounts:employee_dashboard"))
+        self.assertEqual(self.client.session["_auth_user_id"], str(self.employee.pk))
+
+    def test_login_invalid_credentials_rejected(self):
+        response = self.client.post(reverse("accounts:login"), {
+            "username": "emp_regress", "password": "WrongPassword!",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(self.client.session.get("_auth_user_id"))
+        self.assertIn("Invalid username or password.", self.flash_messages(response))
+
+    def test_logout_post_logs_out_and_redirects(self):
+        self.client.force_login(self.employee)
+        self.assertEqual(self.client.session.get("_auth_user_id"), str(self.employee.pk))
+        response = self.client.post(reverse("accounts:logout"))
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.assertIsNone(self.client.session.get("_auth_user_id"))
+        self.assertIn("You have been logged out.", self.flash_messages(response))
+
+    def test_logout_get_is_safe_and_does_not_logout(self):
+        self.client.force_login(self.employee)
+        response = self.client.get(reverse("accounts:logout"))
+        self.assertRedirects(response, reverse("accounts:login"), fetch_redirect_response=False)
+        self.assertEqual(self.client.session.get("_auth_user_id"), str(self.employee.pk))
+
+    def test_profile_view_requires_login(self):
+        response = self.client.get(reverse("accounts:profile"))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(reverse("accounts:login")))
+
+    def test_profile_edit_updates_own_record_only(self):
+        self.client.force_login(self.employee)
+        response = self.client.post(reverse("accounts:profile_edit"), {
+            "first_name": "Updated",
+            "last_name": "Name",
+            "email": "emp_regress@example.com",
+            "contact_number": "+639170000000",
+        })
+        self.assertRedirects(response, reverse("accounts:profile"))
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.first_name, "Updated")
+        self.assertIn("Profile updated.", self.flash_messages(response))
+
+    def test_profile_edit_cannot_take_another_users_email(self):
+        self.client.force_login(self.employee)
+        response = self.client.post(reverse("accounts:profile_edit"), {
+            "first_name": "Updated",
+            "last_name": "Name",
+            "email": self.admin.email,
+            "contact_number": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("An account with this email already exists.", response.context["form"].errors["email"])
+
+    def test_role_scoped_dashboards_block_wrong_role(self):
+        self.client.force_login(self.employee)
+        self.assertEqual(self.client.get(reverse("accounts:admin_dashboard")).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("accounts:employee_dashboard")).status_code, 403)
