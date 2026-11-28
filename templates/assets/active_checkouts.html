@@ -37,6 +37,7 @@
             {% endif %}
           </td>
           <td>
+            {% if c.return_requested %}<div class="small text-warning fw-semibold mb-1"><i class="bi bi-bell-fill me-1"></i>Return requested</div>{% endif %}
             <form method="post" action="{% url 'assets:checkout_return' c.pk %}" class="d-flex align-items-center gap-1">
               {% csrf_token %}
               <select name="return_condition" class="form-select form-select-sm" aria-label="Condition on return" required style="width:auto;">

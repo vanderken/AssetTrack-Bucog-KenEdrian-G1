@@ -61,7 +61,7 @@
     <div class="at-card p-4 mb-4">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="text-white fw-bold mb-0"><i class="bi bi-person-plus text-success me-2"></i>Join Requests</h5>
-        <span class="badge bg-success-subtle text-success border border-success-subtle" id="joinCount">{{ join_requests|length }} Pending</span>
+        <span class="nav-notification-badge" id="joinCount">{{ join_requests|length }}</span>
       </div>
       <div class="table-responsive">
         <table class="table table-sm align-middle" id="joinTable">
@@ -101,7 +101,7 @@
     <div class="at-card p-4 mb-4">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="text-white fw-bold mb-0"><i class="bi bi-box-arrow-right text-warning me-2"></i>Leave Requests</h5>
-        <span class="badge bg-warning-subtle text-warning border border-warning-subtle" id="leaveCount">{{ leave_requests|length }} Pending</span>
+        <span class="nav-notification-badge" id="leaveCount">{{ leave_requests|length }}</span>
       </div>
       <div class="table-responsive">
         <table class="table table-sm align-middle" id="leaveTable">
@@ -158,7 +158,7 @@
           {% for member in members %}
             <tr id="member-row-{{ member.pk }}">
               <td class="text-white fw-medium">{{ member.get_full_name|default:"Not set" }}</td>
-              <td><code class="text-light-muted">@{{ member.username }}</code></td>
+              <td><code class="text-light-muted">{{ member.username }}</code></td>
               <td class="text-light-muted">{{ member.email|default:"&mdash;" }}</td>
               <td><span class="badge bg-secondary-subtle text-info border border-secondary-subtle">{{ member.get_role_display }}</span></td>
               <td class="text-end">
@@ -222,7 +222,7 @@ document.addEventListener("DOMContentLoaded", function () {
     tr.style.transition = "background-color 1.5s ease";
     tr.innerHTML = `
       <td class="text-white fw-medium">${escapeHtml(member.full_name || 'Not set')}</td>
-      <td><code class="text-light-muted">@${escapeHtml(member.username)}</code></td>
+      <td><code class="text-light-muted">${escapeHtml(member.username)}</code></td>
       <td class="text-light-muted">${escapeHtml(member.email || '—')}</td>
       <td><span class="badge bg-secondary-subtle text-info border border-secondary-subtle">${escapeHtml(member.role_display || 'Employee')}</span></td>
       <td class="text-end">
@@ -263,7 +263,16 @@ document.addEventListener("DOMContentLoaded", function () {
     const match = badge.textContent.match(/\d+/);
     let cur = match ? parseInt(match[0], 10) : 0;
     cur = Math.max(0, cur + delta);
-    badge.textContent = cur + " Pending";
+    badge.textContent = cur;
+    badge.style.display = cur ? "inline-flex" : "none";
+
+    const navBadge = document.getElementById("companyNotificationBadge");
+    if (navBadge) {
+      const joinCount = parseInt(document.getElementById("joinCount")?.textContent || "0", 10) || 0;
+      const leaveCount = parseInt(document.getElementById("leaveCount")?.textContent || "0", 10) || 0;
+      navBadge.textContent = joinCount + leaveCount;
+      navBadge.style.display = joinCount + leaveCount ? "inline-flex" : "none";
+    }
 
     const tableBodyId = type === "join" ? "joinTableBody" : "leaveTableBody";
     const emptyRowId = type === "join" ? "empty-join-row" : "empty-leave-row";

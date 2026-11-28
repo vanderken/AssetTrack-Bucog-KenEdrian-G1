@@ -26,7 +26,7 @@
     <strong>{{ company.name }}</strong>
     <span class="text-secondary ms-2">&middot; Invite Code: <code class="text-info fw-bold">{{ company.code }}</code></span>
   </div>
-  <a href="{% url 'accounts:company_manage' %}" class="btn btn-sm btn-outline-info">Manage Company &rarr;</a>
+  <a href="{% url 'accounts:company_manage' %}" class="btn btn-sm btn-outline-info">Manage Company{% if admin_notification_counts.company_requests %}<span class="nav-notification-badge ms-2">{{ admin_notification_counts.company_requests }}</span>{% endif %} &rarr;</a>
 </div>
 {% else %}
 <div class="alert alert-warning d-flex justify-content-between align-items-center mb-4">
@@ -66,6 +66,7 @@
         <span>BORROWED</span>
         <i class="bi bi-arrow-repeat fs-5 text-info"></i>
       </div>
+      {% if admin_notification_counts.return_requests %}<span class="notification-corner-badge" aria-label="{{ admin_notification_counts.return_requests }} return requests">{{ admin_notification_counts.return_requests }}</span>{% endif %}
       <div class="value text-info">{{ borrowed_devices }}</div>
       <div class="text-secondary small"><a href="{% url 'assets:active_checkouts' %}">Active checkouts &rarr;</a></div>
     </div>
@@ -89,6 +90,7 @@
         <span>PENDING REQUESTS</span>
         <i class="bi bi-inbox fs-5 text-primary"></i>
       </div>
+      {% if admin_notification_counts.checkout_requests %}<span class="notification-corner-badge" aria-label="{{ admin_notification_counts.checkout_requests }} pending requests">{{ admin_notification_counts.checkout_requests }}</span>{% endif %}
       <div class="value text-white">{{ pending_requests }}</div>
       <a href="{% url 'assets:checkout_requests' %}" class="small text-info fw-medium">Review requests &rarr;</a>
     </div>

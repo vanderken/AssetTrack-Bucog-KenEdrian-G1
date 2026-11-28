@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.models import Company, CompanyRegistrationRequest
+from assets.models import Checkout
 
 User = get_user_model()
 
@@ -56,6 +57,7 @@ def delete_company(request, company_id):
     company = get_object_or_404(Company, pk=company_id)
     name = company.name
     with transaction.atomic():
+        Checkout.objects.filter(company=company).delete()
         User.objects.filter(company=company).delete()
         company.delete()
     messages.success(request, f"{name} and its employees were deleted.")
@@ -115,6 +117,7 @@ def delete_user(request, user_id):
     if target.is_superuser:
         messages.error(request, "The developer account cannot be deleted here.")
     else:
+        Checkout.objects.filter(employee=target).delete()
         Company.objects.filter(admin=target).update(admin=None)
         target.delete()
         messages.success(request, f"Deleted user {username}.")

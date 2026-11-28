@@ -48,7 +48,7 @@ class User(AbstractUser):
     ROLE_ADMIN = "admin"
     ROLE_EMPLOYEE = "employee"
     ROLE_CHOICES = [
-        (ROLE_ADMIN, "IT Admin"),
+        (ROLE_ADMIN, "Admin"),
         (ROLE_EMPLOYEE, "Employee"),
     ]
 

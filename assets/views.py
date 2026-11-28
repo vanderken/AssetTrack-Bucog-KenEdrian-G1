@@ -12,9 +12,9 @@ from accounts.models import User
 from .forms import (
     DeviceForm, CheckoutRequestForm, CategoryForm,
     CheckoutAssignForm, CheckoutReturnForm,
-    MaintenanceLogForm, DepartmentForm, SystemSettingsForm,
+    MaintenanceLogForm, SystemSettingsForm,
 )
-from .models import Device, Category, Checkout, Department, MaintenanceLog, SystemSettings
+from .models import Device, Category, Checkout, MaintenanceLog, SystemSettings
 
 
 def get_admin_company(request):
@@ -265,61 +265,6 @@ def category_delete(request, pk):
 
 
 @role_required(User.ROLE_ADMIN)
-def department_list(request):
-    return render(request, "assets/department_list.html", {
-        "departments": Department.objects.all(),
-    })
-
-
-@role_required(User.ROLE_ADMIN)
-def department_create(request):
-    if request.method == "POST":
-        form = DepartmentForm(request.POST)
-        if form.is_valid():
-            department = form.save()
-            messages.success(request, f"Department '{department.name}' added.")
-            return redirect("assets:department_list")
-        messages.error(request, "Please fix the errors below.")
-    else:
-        form = DepartmentForm()
-    return render(request, "assets/department_form.html", {"form": form, "mode": "Add"})
-
-
-@role_required(User.ROLE_ADMIN)
-def department_edit(request, pk):
-    department = get_object_or_404(Department, pk=pk)
-    if request.method == "POST":
-        form = DepartmentForm(request.POST, instance=department)
-        if form.is_valid():
-            form.save()
-            messages.success(request, f"Department '{department.name}' updated.")
-            return redirect("assets:department_list")
-        messages.error(request, "Please fix the errors below.")
-    else:
-        form = DepartmentForm(instance=department)
-    return render(request, "assets/department_form.html", {
-        "form": form, "mode": "Edit", "department": department,
-    })
-
-
-@role_required(User.ROLE_ADMIN)
-def department_delete(request, pk):
-    department = get_object_or_404(Department, pk=pk)
-    member_count = department.members.count()
-    if request.method == "POST":
-        name = department.name
-        department.delete()
-        messages.success(
-            request,
-            f"Department '{name}' removed. {member_count} member(s) are now unassigned.",
-        )
-        return redirect("assets:department_list")
-    return render(request, "assets/department_confirm_delete.html", {
-        "department": department, "member_count": member_count,
-    })
-
-
-@role_required(User.ROLE_ADMIN)
 def checkout_requests(request):
     admin_company = get_admin_company(request)
     if not admin_company:
@@ -483,7 +428,9 @@ def checkout_return(request, pk):
             checkout.status = Checkout.STATUS_RETURNED
             checkout.returned_at = timezone.now()
             checkout.return_condition = condition
-            checkout.save(update_fields=["status", "returned_at", "return_condition"])
+            checkout.return_requested = False
+            checkout.return_requested_at = None
+            checkout.save(update_fields=["status", "returned_at", "return_condition", "return_requested", "return_requested_at"])
             if checkout.device:
                 needs_repair = condition in (Checkout.CONDITION_DAMAGED, Checkout.CONDITION_NEEDS_REPAIR)
                 device = Device.objects.select_for_update().get(pk=checkout.device_id)
@@ -507,6 +454,23 @@ def checkout_return(request, pk):
 
 
 @role_required(User.ROLE_EMPLOYEE)
+def checkout_return_request(request, pk):
+    if request.method != "POST":
+        return redirect("accounts:employee_dashboard")
+    checkout = get_object_or_404(
+        Checkout, pk=pk, employee=request.user, status=Checkout.STATUS_ACTIVE
+    )
+    if checkout.return_requested:
+        messages.info(request, "Your return request is already waiting for admin approval.")
+    else:
+        checkout.return_requested = True
+        checkout.return_requested_at = timezone.now()
+        checkout.save(update_fields=["return_requested", "return_requested_at"])
+        messages.success(request, "Return request sent. Please wait for an admin to check the device.")
+    return redirect("accounts:employee_dashboard")
+
+
+@role_required(User.ROLE_EMPLOYEE)
 def my_checkout_request(request):
     if not request.user.company:
         messages.warning(request, "You must join a company before requesting devices.")
@@ -526,7 +490,7 @@ def my_checkout_request(request):
             checkout.status = Checkout.STATUS_PENDING
             checkout.save()
             target_desc = checkout.device.asset_tag if checkout.device else (checkout.requested_device_name or "custom device")
-            messages.success(request, f"Device request for '{target_desc}' submitted successfully. Awaiting IT admin approval.")
+            messages.success(request, f"Device request for '{target_desc}' submitted successfully. Awaiting admin approval.")
             return redirect("accounts:employee_dashboard")
         messages.error(request, "Please fix the errors below.")
     else:

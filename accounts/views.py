@@ -48,8 +48,21 @@ class AssetTrackLoginView(LoginView):
         return form
 
     def form_invalid(self, form):
-        messages.error(self.request, "Invalid username or password.")
+        non_field_errors = form.non_field_errors()
+        if non_field_errors:
+            for error in non_field_errors:
+                messages.error(self.request, str(error))
+        else:
+            messages.error(self.request, "Invalid username or password.")
         return super().form_invalid(form)
+
+    def form_valid(self, form):
+        user = form.get_user()
+        company = user.company or user.administered_companies.first()
+        if company and not company.is_active:
+            form.add_error(None, "This company has been disabled. Please contact the system administrator.")
+            return self.form_invalid(form)
+        return super().form_valid(form)
 
 
 def register_view(request):

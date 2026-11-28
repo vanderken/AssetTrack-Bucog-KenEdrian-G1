@@ -64,7 +64,7 @@
 {% if not settings.self_checkout_allowed %}
 <div class="alert alert-info d-flex align-items-center mb-4">
   <i class="bi bi-info-circle fs-5 me-2"></i>
-  <span>Self-checkout requests are currently disabled. Contact IT support staff to borrow equipment.</span>
+  <span>Self-checkout requests are currently disabled. Contact your company admin to borrow equipment.</span>
 </div>
 {% endif %}
 
@@ -79,6 +79,7 @@
           <th>Checked Out</th>
           <th>Due Date</th>
           <th>Status</th>
+          <th>Return</th>
         </tr>
       </thead>
       <tbody>
@@ -92,6 +93,17 @@
               <span class="badge at-badge-overdue"><i class="bi bi-exclamation-circle me-1"></i>Overdue</span>
             {% else %}
               <span class="badge at-badge-borrowed"><i class="bi bi-check-circle me-1"></i>Active</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if c.return_requested %}
+              <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Waiting for admin approval</span>
+              <div class="small text-secondary mt-1">An admin will check the device first.</div>
+            {% else %}
+              <form method="post" action="{% url 'assets:checkout_return_request' c.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-info"><i class="bi bi-arrow-return-left me-1"></i>Request Return</button>
+              </form>
             {% endif %}
           </td>
         </tr>
@@ -132,7 +144,7 @@
             {% endif %}
           </td>
           <td class="text-secondary small">{{ c.requested_at|date:"M d, Y H:i" }}</td>
-          <td><span class="badge bg-warning-subtle text-warning border border-warning-subtle">Pending IT Approval</span></td>
+          <td><span class="badge bg-warning-subtle text-warning border border-warning-subtle">Waiting for admin approval</span></td>
         </tr>
       {% endfor %}
       </tbody>
