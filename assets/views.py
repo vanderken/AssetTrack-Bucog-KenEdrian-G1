@@ -110,19 +110,28 @@ def device_create(request):
             device.created_by = request.user
             if fulfilling_request:
                 with transaction.atomic():
+                    # Lock the pending request so two concurrent fulfilments
+                    # cannot create two devices for the same request.
+                    req = Checkout.objects.select_for_update().get(pk=fulfilling_request.pk)
+                    if req.status != Checkout.STATUS_PENDING:
+                        messages.error(
+                            request,
+                            "This request has already been approved or fulfilled.",
+                        )
+                        return redirect("assets:checkout_requests")
                     device.status = Device.STATUS_BORROWED
                     device.save()
-                    fulfilling_request.device = device
-                    fulfilling_request.status = Checkout.STATUS_ACTIVE
-                    fulfilling_request.approved_by = request.user
-                    fulfilling_request.checked_out_at = timezone.now()
-                    if not fulfilling_request.due_date:
-                        fulfilling_request.due_date = (
+                    req.device = device
+                    req.status = Checkout.STATUS_ACTIVE
+                    req.approved_by = request.user
+                    req.checked_out_at = timezone.now()
+                    if not req.due_date:
+                        req.due_date = (
                             timezone.localdate()
                             + timezone.timedelta(days=settings_obj.overdue_days)
                         )
-                    fulfilling_request.save()
-                emp_name = fulfilling_request.employee.get_full_name() or fulfilling_request.employee.username
+                    req.save()
+                emp_name = req.employee.get_full_name() or req.employee.username
                 messages.success(request, f"Device '{device.asset_tag}' created and assigned to {emp_name}.")
                 return redirect("assets:checkout_requests")
             else:
