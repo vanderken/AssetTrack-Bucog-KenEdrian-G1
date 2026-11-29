@@ -6,16 +6,6 @@ from django.utils import timezone
 from django.core.validators import MinValueValidator
 
 
-class Department(models.Model):
-    name = models.CharField(max_length=120, unique=True)
-
-    class Meta:
-        ordering = ["name"]
-
-    def __str__(self):
-        return self.name
-
-
 class Category(models.Model):
     name = models.CharField(max_length=100, unique=True)
     is_custom = models.BooleanField(default=False)
