@@ -18,6 +18,9 @@
         {% for err in form.non_field_errors %}{{ err }}{% endfor %}
       </div>
     {% endif %}
+    <div id="requestOptionConflict" class="alert alert-danger py-2 small mb-3 d-none" role="alert">
+      Choose either an available inventory device or a new/unlisted device, not both.
+    </div>
 
     <div class="mb-4 p-3 rounded" style="background: rgba(255,255,255,0.02); border: 1px solid var(--at-border);">
       <h6 class="text-info fw-bold mb-2"><i class="bi bi-laptop me-1"></i>Option 1: Choose from Company Inventory</h6>
@@ -59,4 +62,23 @@
     </div>
   </form>
 </div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const device = document.getElementById("id_device");
+  const name = document.getElementById("id_requested_device_name");
+  const category = document.getElementById("id_requested_category");
+  const warning = document.getElementById("requestOptionConflict");
+  const submit = document.querySelector("#checkoutReqForm button[type='submit']");
+  function checkOptions() {
+    const conflict = Boolean(device && device.value && ((name && name.value.trim()) || (category && category.value)));
+    warning.classList.toggle("d-none", !conflict);
+    if (submit) submit.disabled = conflict;
+  }
+  [device, name, category].forEach(function (field) {
+    if (field) field.addEventListener("input", checkOptions);
+    if (field) field.addEventListener("change", checkOptions);
+  });
+  checkOptions();
+});
+</script>
 {% endblock %}
