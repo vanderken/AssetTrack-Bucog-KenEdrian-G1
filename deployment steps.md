@@ -26,11 +26,13 @@ vanderken / AssetTrack-Bucog-KenEdrian-G1
 
 ### Branch note
 
-Deploy from the branch **`deployment/render-ready`**.
+All three branches below point to the same deployment-ready commit:
 
-- This branch contains all hardening work through commit `518b71f` plus this guide.
-- `develop` also receives these changes after the merge.
-- Do **not** select `main` yet; remote `main` is intentionally unchanged.
+- `main` — merged and pushed; select this if deploying from the default branch.
+- `deployment/render-ready` — dedicated deployment branch.
+- `develop` — synced after the merge.
+
+Any of them can be selected in Render. `main` is the recommended default.
 
 ### Replace the autofilled start command
 
