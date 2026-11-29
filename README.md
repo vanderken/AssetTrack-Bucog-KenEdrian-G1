@@ -15,7 +15,8 @@ Users are split into two roles:
 ## Intended Features
 
 The table maps the SDD feature IDs to the implemented feature branches. All
-nine SDD features are now implemented in the application.
+nine SDD features and the F-10 platform extension are now implemented in the
+application.
 
 | SDD ID | Feature | Status |
 | --- | --- | --- |
@@ -28,6 +29,7 @@ nine SDD features are now implemented in the application.
 | F-07 | Maintenance logging and resolution workflow | Working |
 | F-08 | Usage, overdue and recently-returned reports | Working |
 | F-09 | Admin-configurable self-checkout and overdue settings | Working |
+| F-10 | Company registration requests and platform administration | Working |
 
 The SDD's section 1.7 describes the earlier PD2 increment; the F-01–F-09 feature
 branches listed above supersede that wording. System settings is stored as a
@@ -39,6 +41,27 @@ Administration console; it uses the same navigation, cards, tables and dark
 theme as the rest of the application rather than the stock Django admin skin.
 
 Accounts, roles, profiles and optional department management are implemented; departments are managed by IT Admins under **Departments** and can be assigned during registration, profile editing, or company member setup. Categories are managed under **Categories** with add, edit and protected deletion. Borrowing requests require an available company device or a new-model name, and record the purpose and request timestamp. Approval and direct assignment are transactional and reject any device that already has an active checkout. Returns require an explicit condition on both the active-loan and overdue-report screens, and the database rejects a returned checkout with a blank condition. Maintenance logs require a description, accept an optional photo up to 5 MB, and a device returns to service only after every open log is resolved.
+
+## F-10 — Company Registration and Platform Control
+
+F-10 extends the account and administration layers with a self-service company
+registration workflow and a developer-only platform console.
+
+- **Registration request** — an authenticated user submits a company name and
+  an optional address at `/accounts/company/register-request/`. The
+  `CompanyRegistrationRequest` model stores the user, company name, address, a
+  status of `pending`, `approved` or `rejected`, and creation/update timestamps.
+- **Platform administration** — `/admin/` opens the custom AssetTrack
+  Administration console. Entry is restricted to superusers by the
+  `developer_required` decorator. Developers review registration requests,
+  enable or disable companies, delete companies, browse users by company,
+  change user roles and delete users.
+- **Key files** — `accounts/models.py`, `accounts/forms.py`, `accounts/views.py`,
+  `accounts/urls.py`, `assettrack/admin_site.py`, `assettrack/admin_views.py`,
+  `accounts/migrations/0008_company_registration_request.py`, and the templates
+  `templates/admin/index.html`, `templates/admin/companies.html`,
+  `templates/admin/users.html` and `templates/accounts/admin_dashboard.html`.
+- **Branch** — `feature/f10-company-registration-and-platform-control`.
 
 ## Core Feature — Equipment Borrowing Lifecycle (Vertical Slice)
 
