@@ -475,6 +475,15 @@ class ErrorPageTests(TestCase):
         self.assertContains(response, "Page not found", status_code=404)
         self.assertNotContains(response, "Traceback", status_code=404)
 
+    @override_settings(DEBUG=True)
+    def test_unknown_url_renders_custom_404_page_in_debug_mode(self):
+        client = Client(headers={"Host": "localhost"})
+        response = client.get("/assets/this-path-does-not-exist/")
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, "404.html")
+        self.assertNotContains(response, "Using the URLconf defined", status_code=404)
+        self.assertNotContains(response, "Traceback", status_code=404)
+
     @override_settings(DEBUG=False)
     def test_server_error_renders_custom_500_page(self):
         # A dedicated URLconf so a view can raise without being shadowed by

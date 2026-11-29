@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.conf.urls.static import static
-from django.urls import path, include
+from django.urls import include, path, re_path
 from django.views.generic import RedirectView
 
 from .admin_site import assettrack_admin
@@ -15,6 +15,7 @@ urlpatterns = [
     path("accounts/", include("accounts.urls")),
     path("assets/", include("assets.urls")),
     path("", RedirectView.as_view(pattern_name="accounts:login", permanent=False)),
+    re_path(r"^.*$", page_not_found),
 ]
 
 if settings.DEBUG:
