@@ -175,6 +175,11 @@ class CheckoutRequestForm(forms.ModelForm):
         cleaned_data = super().clean()
         device = cleaned_data.get("device")
         req_name = (cleaned_data.get("requested_device_name") or "").strip()
+        requested_category = cleaned_data.get("requested_category")
+        if device and (req_name or requested_category):
+            raise forms.ValidationError(
+                "Choose either an available inventory device or a new/unlisted device, not both."
+            )
         if not device and not req_name:
             raise forms.ValidationError("Please select an existing available device or enter the name of the new device you need.")
         if device:
@@ -182,9 +187,6 @@ class CheckoutRequestForm(forms.ModelForm):
                 self.add_error("device", "That device is not available to request.")
             if self.company is not None and device.company_id != self.company.pk:
                 self.add_error("device", "That device does not belong to your company.")
-        if device and req_name:
-            cleaned_data["requested_device_name"] = ""
-            cleaned_data["requested_category"] = None
         return cleaned_data
 
 
@@ -270,6 +272,14 @@ class CategoryForm(forms.ModelForm):
     class Meta:
         model = Category
         fields = ["name"]
+
+    def save(self, commit=True):
+        category = super().save(commit=False)
+        if self.instance._state.adding:
+            category.is_custom = True
+        if commit:
+            category.save()
+        return category
 
 
 class SystemSettingsForm(forms.ModelForm):
