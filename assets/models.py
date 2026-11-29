@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 
@@ -110,6 +111,12 @@ class Device(models.Model):
             models.Index(fields=["category"]),
             models.Index(fields=["company"]),
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=["available", "borrowed", "repair"]),
+                name="device_status_valid",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.asset_tag} - {self.model_name}"
@@ -141,6 +148,17 @@ class Checkout(models.Model):
         (STATUS_ACTIVE, "Active"),
         (STATUS_RETURNED, "Returned"),
         (STATUS_REJECTED, "Rejected"),
+    ]
+
+    CONDITION_GOOD = "good"
+    CONDITION_MINOR_WEAR = "minor_wear"
+    CONDITION_DAMAGED = "damaged"
+    CONDITION_NEEDS_REPAIR = "needs_repair"
+    CONDITION_CHOICES = [
+        (CONDITION_GOOD, "Good"),
+        (CONDITION_MINOR_WEAR, "Minor wear"),
+        (CONDITION_DAMAGED, "Damaged"),
+        (CONDITION_NEEDS_REPAIR, "Needs repair"),
     ]
 
     company = models.ForeignKey(
@@ -186,6 +204,13 @@ class Checkout(models.Model):
     checked_out_at = models.DateTimeField(null=True, blank=True)
     due_date = models.DateField(null=True, blank=True)
     returned_at = models.DateTimeField(null=True, blank=True)
+    return_condition = models.CharField(
+        max_length=20,
+        choices=CONDITION_CHOICES,
+        default=CONDITION_GOOD,
+        blank=True,
+        verbose_name="Condition on Return",
+    )
     purpose = models.CharField(max_length=255, blank=True)
 
     class Meta:
