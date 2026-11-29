@@ -11,8 +11,8 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from .decorators import role_required
-from .forms import RegistrationForm, ProfileForm, CompanyForm, CompanyJoinForm
-from .models import User, Company, CompanyMembershipRequest
+from .forms import RegistrationForm, ProfileForm, CompanyForm, CompanyJoinForm, CompanyRegistrationRequestForm
+from .models import User, Company, CompanyMembershipRequest, CompanyRegistrationRequest
 from assets.models import Device, Checkout, MaintenanceLog, SystemSettings
 
 
@@ -60,7 +60,7 @@ def register_view(request):
         if form.is_valid():
             user = form.save(commit=False)
             user.email = form.cleaned_data["email"]
-            user.role = User.ROLE_EMPLOYEE
+            user.role = form.cleaned_data["role"]
             user.save()
             messages.success(request, "Account created successfully. You can now log in.")
             return redirect("accounts:login")
@@ -87,9 +87,48 @@ def dashboard_redirect(request):
 
 
 @role_required(User.ROLE_ADMIN)
+def company_registration_request(request):
+    if request.user.company_id or request.user.administered_companies.exists():
+        return redirect("accounts:admin_dashboard")
+    existing = CompanyRegistrationRequest.objects.filter(user=request.user).first()
+    if existing and existing.status == CompanyRegistrationRequest.STATUS_PENDING:
+        return redirect("accounts:admin_dashboard")
+    if request.method == "POST":
+        form = CompanyRegistrationRequestForm(request.POST)
+        if form.is_valid():
+            registration, _ = CompanyRegistrationRequest.objects.update_or_create(
+                user=request.user,
+                defaults={
+                    "company_name": form.cleaned_data["company_name"],
+                    "address": form.cleaned_data["address"],
+                    "status": CompanyRegistrationRequest.STATUS_PENDING,
+                },
+            )
+            messages.success(request, "Company registration submitted. Wait for system admin approval.")
+            return redirect("accounts:admin_dashboard")
+    else:
+        form = CompanyRegistrationRequestForm(initial={
+            "company_name": existing.company_name if existing else "",
+            "address": existing.address if existing else "",
+        })
+    return render(request, "accounts/admin_dashboard.html", {
+        "company_registration_form": form,
+        "registration_rejected": bool(existing and existing.status == CompanyRegistrationRequest.STATUS_REJECTED),
+    })
+
+
+@role_required(User.ROLE_ADMIN)
 def admin_dashboard(request):
-    settings_obj = SystemSettings.get_solo()
     company = get_admin_company(request.user)
+    if not company:
+        registration = CompanyRegistrationRequest.objects.filter(user=request.user).first()
+        if registration and registration.status == CompanyRegistrationRequest.STATUS_PENDING:
+            return render(request, "accounts/admin_dashboard.html", {
+                "platform_approval_pending": True,
+                "registration": registration,
+            })
+        return redirect("accounts:company_registration_request")
+    settings_obj = SystemSettings.get_solo()
     context = {
         "company": company,
         "total_devices": Device.objects.filter(company=company).count() if company else 0,
@@ -399,9 +438,9 @@ def employee_join_company(request):
         form = CompanyJoinForm(request.POST)
         if form.is_valid():
             code = form.cleaned_data["company_code"].strip().upper()
-            target_company = Company.objects.filter(code__iexact=code).first()
+            target_company = Company.objects.filter(code__iexact=code, is_active=True).first()
             if not target_company:
-                err_msg = "Invalid company code. Please confirm the code with your company administrator."
+                err_msg = "Invalid or disabled company code. Please confirm the code with your company administrator."
                 if request.headers.get("x-requested-with") == "XMLHttpRequest":
                     return JsonResponse({"success": False, "message": err_msg}, status=400)
                 messages.error(request, err_msg)
