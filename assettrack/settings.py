@@ -6,14 +6,30 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-DEBUG = os.environ.get("DJANGO_DEBUG", "True") == "True"
+DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     if DEBUG:
         SECRET_KEY = "development-only-secret-key"
     else:
         raise RuntimeError("DJANGO_SECRET_KEY must be set when DEBUG is disabled.")
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    if host.strip()
+]
+render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+if render_host and render_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_host)
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "True") == "True"
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -35,8 +51,12 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "accounts.middleware.DisabledCompanyMiddleware",
     "assettrack.middleware.Custom404Middleware",
+    "assettrack.middleware.Custom500Middleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+if "test" not in sys.argv:
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 
 ROOT_URLCONF = "assettrack.urls"
 
@@ -79,6 +99,16 @@ if "test" in sys.argv:
             "NAME": ":memory:",
         }
     }
+else:
+    missing_db_vars = [
+        name
+        for name in ("DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST")
+        if not os.environ.get(name)
+    ]
+    if missing_db_vars:
+        raise RuntimeError(
+            "Missing database environment variables: " + ", ".join(missing_db_vars)
+        )
 
 # Django 5.1's BaseContext.__copy__ calls super().__copy__(), which fails on
 # Python 3.14 because the base object has no __dict__. The test client and admin
@@ -113,6 +143,7 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_STORAGE = "whitenoise.storage.CompressedStaticFilesStorage"
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
@@ -132,6 +163,13 @@ CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1",
     "http://localhost",
 ]
+for host in ALLOWED_HOSTS:
+    if "*" in host:
+        continue
+    scheme = "http" if host in ("127.0.0.1", "localhost") else "https"
+    origin = f"{scheme}://{host}"
+    if origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(origin)
 CSRF_FAILURE_VIEW = "accounts.views.csrf_failure_view"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True

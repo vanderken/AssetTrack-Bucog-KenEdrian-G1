@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
+from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -30,9 +31,6 @@ def csrf_failure_view(request, reason=""):
             "message": "Security token updated. Please retry your action.",
         }, status=403)
     messages.warning(request, "Your security session was updated. Please try your action again.")
-    referer = request.META.get("HTTP_REFERER")
-    if referer:
-        return redirect(referer)
     return redirect("accounts:dashboard_redirect")
 
 
@@ -201,13 +199,14 @@ def company_manage_view(request):
     if request.method == "POST":
         form = CompanyForm(request.POST, instance=company)
         if form.is_valid():
-            company = form.save(commit=False)
-            if not company.admin_id:
-                company.admin = request.user
-            company.save()
-            if not request.user.company_id:
-                request.user.company = company
-                request.user.save(update_fields=["company"])
+            with transaction.atomic():
+                company = form.save(commit=False)
+                if not company.admin_id:
+                    company.admin = request.user
+                company.save()
+                if not request.user.company_id:
+                    request.user.company = company
+                    request.user.save(update_fields=["company"])
             if request.headers.get("x-requested-with") == "XMLHttpRequest":
                 return JsonResponse({"success": True, "message": "Company details saved successfully."})
             messages.success(request, "Company details saved successfully.")
@@ -298,16 +297,17 @@ def company_request_review(request, pk, action):
             messages.error(request, msg)
             return redirect("accounts:company_manage")
         if action == "accept":
-            membership_req.status = CompanyMembershipRequest.STATUS_APPROVED
-            if req_type == CompanyMembershipRequest.TYPE_JOIN:
-                emp.company = company
-                emp.save(update_fields=["company"])
-                msg = f"Accepted {user_name} into {company.name}."
-            else:
-                emp.company = None
-                emp.save(update_fields=["company"])
-                msg = f"Approved leave request for {user_name}."
-            membership_req.save(update_fields=["status", "updated_at"])
+            with transaction.atomic():
+                membership_req.status = CompanyMembershipRequest.STATUS_APPROVED
+                if req_type == CompanyMembershipRequest.TYPE_JOIN:
+                    emp.company = company
+                    emp.save(update_fields=["company"])
+                    msg = f"Accepted {user_name} into {company.name}."
+                else:
+                    emp.company = None
+                    emp.save(update_fields=["company"])
+                    msg = f"Approved leave request for {user_name}."
+                membership_req.save(update_fields=["status", "updated_at"])
             if request.headers.get("x-requested-with") == "XMLHttpRequest":
                 return JsonResponse({
                     "success": True,
@@ -375,14 +375,15 @@ def company_add_member(request):
                 return JsonResponse({"success": False, "message": msg}, status=400)
             messages.warning(request, msg)
             return redirect("accounts:company_manage")
-        target_user.company = company
-        target_user.save(update_fields=["company"])
-        CompanyMembershipRequest.objects.filter(
-            company=company,
-            user=target_user,
-            request_type=CompanyMembershipRequest.TYPE_JOIN,
-            status=CompanyMembershipRequest.STATUS_PENDING,
-        ).update(status=CompanyMembershipRequest.STATUS_APPROVED)
+        with transaction.atomic():
+            target_user.company = company
+            target_user.save(update_fields=["company"])
+            CompanyMembershipRequest.objects.filter(
+                company=company,
+                user=target_user,
+                request_type=CompanyMembershipRequest.TYPE_JOIN,
+                status=CompanyMembershipRequest.STATUS_PENDING,
+            ).update(status=CompanyMembershipRequest.STATUS_APPROVED)
         member_data = {
             "id": target_user.pk,
             "full_name": target_user.get_full_name() or target_user.username,

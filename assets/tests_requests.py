@@ -46,6 +46,20 @@ class BorrowingRequestRequirementTests(TestCase):
         self.assertIsNotNone(checkout.requested_at)
         self.assertLessEqual(checkout.requested_at, timezone.now())
 
+    def test_duplicate_pending_request_is_rejected(self):
+        self.client.force_login(self.employee)
+        self.client.post(self.url, {
+            "device": self.device.pk,
+            "purpose": "First request",
+        })
+        response = self.client.post(self.url, {
+            "device": self.device.pk,
+            "purpose": "Duplicate request",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("device", response.context["form"].errors)
+        self.assertEqual(Checkout.objects.count(), 1)
+
     def test_employee_can_request_new_model(self):
         self.client.force_login(self.employee)
         response = self.client.post(self.url, {

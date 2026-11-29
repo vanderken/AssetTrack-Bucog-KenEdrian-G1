@@ -15,8 +15,9 @@ urlpatterns = [
     path("accounts/", include("accounts.urls")),
     path("assets/", include("assets.urls")),
     path("", RedirectView.as_view(pattern_name="accounts:login", permanent=False)),
-    re_path(r"^.*$", page_not_found),
 ]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+urlpatterns += [re_path(r"^.*$", page_not_found)]

@@ -120,6 +120,10 @@ class DeviceForm(forms.ModelForm):
         if cat_val == self.CUSTOM_CATEGORY_VALUE:
             if not custom_name:
                 self.add_error("custom_category", "Please enter your custom category name.")
+        purchase_date = cleaned_data.get("purchase_date")
+        warranty_expiry = cleaned_data.get("warranty_expiry")
+        if purchase_date and warranty_expiry and warranty_expiry < purchase_date:
+            self.add_error("warranty_expiry", "Warranty expiry cannot be earlier than the purchase date.")
         return cleaned_data
 
     def save(self, commit=True):
@@ -159,9 +163,10 @@ class CheckoutRequestForm(forms.ModelForm):
             "purpose": forms.TextInput(attrs={"placeholder": "e.g. Remote work, Client presentation, Testing"}),
         }
 
-    def __init__(self, *args, company=None, **kwargs):
+    def __init__(self, *args, company=None, employee=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.company = company
+        self.employee = employee
         _bootstrapify(self.fields)
         device_qs = Device.objects.filter(status=Device.STATUS_AVAILABLE).select_related("category")
         if company:
@@ -187,6 +192,21 @@ class CheckoutRequestForm(forms.ModelForm):
                 self.add_error("device", "That device is not available to request.")
             if self.company is not None and device.company_id != self.company.pk:
                 self.add_error("device", "That device does not belong to your company.")
+        if self.employee and (device or req_name):
+            duplicates = Checkout.objects.filter(
+                employee=self.employee,
+                status=Checkout.STATUS_PENDING,
+            )
+            if device:
+                duplicates = duplicates.filter(device=device)
+            else:
+                duplicates = duplicates.filter(requested_device_name__iexact=req_name)
+            if duplicates.exists():
+                message = "You already have a pending request for this device."
+                if device:
+                    self.add_error("device", message)
+                else:
+                    self.add_error("requested_device_name", message)
         return cleaned_data
 
 

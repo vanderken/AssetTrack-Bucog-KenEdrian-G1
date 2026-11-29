@@ -185,7 +185,7 @@ end through every layer of the system:
 7. Run the automated test suite (uses a fast isolated SQLite test database; production/Supabase data is completely unaffected):
 
    ```bash
-   # Run all 148 automated tests
+   # Run all 152 automated tests
    python manage.py test
 
    # Run core feature hardening tests only
@@ -197,6 +197,39 @@ end through every layer of the system:
    # Run standard feature regression tests (accounts)
    python manage.py test accounts.tests.StandardFeatureRegressionTests
    ```
+
+## Deployment
+
+Set these environment variables on the host. Do not commit `.env`.
+
+```env
+DJANGO_SECRET_KEY=replace-with-a-long-random-string
+DJANGO_DEBUG=False
+DJANGO_ALLOWED_HOSTS=your-domain.example
+DJANGO_SECURE_SSL_REDIRECT=True
+DJANGO_SECURE_HSTS_SECONDS=31536000
+DB_NAME=postgres
+DB_USER=postgres.your-project-ref
+DB_PASSWORD=your-supabase-password
+DB_HOST=aws-1-xxx.pooler.supabase.com
+DB_PORT=6543
+```
+
+Generate a real secret key with
+`python -c "import secrets; print(secrets.token_urlsafe(50))"`.
+Replace `DJANGO_ALLOWED_HOSTS` with the actual deployed hostname, or omit it on
+Render because `RENDER_EXTERNAL_HOSTNAME` is added automatically.
+
+On Render, use these commands:
+
+```bash
+Build: pip install -r requirements.txt && bash deploy.sh build
+Start: bash deploy.sh start
+```
+
+The script runs Django checks, migrations and `collectstatic` during build, then
+Gunicorn on `$PORT` (Render supplies it; default `8000`). Static files are
+served by WhiteNoise.
 
 ## Test Accounts
 
