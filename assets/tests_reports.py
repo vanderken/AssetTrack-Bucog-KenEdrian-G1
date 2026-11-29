@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Company, User
-from .models import Category, Checkout, Department, Device, MaintenanceLog
+from .models import Category, Checkout, Device, MaintenanceLog
 
 
 class ReportsAndAlignmentTests(TestCase):
@@ -109,23 +109,29 @@ class ReportsAndAlignmentTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
 
-    def test_public_registration_cannot_self_assign_admin_role(self):
-        department = Department.objects.create(name="Support")
+    def test_public_registration_admin_role_waits_for_system_approval(self):
         self.client.logout()
         response = self.client.post(reverse("accounts:register"), {
             "username": "newemployee",
             "first_name": "New",
             "last_name": "Employee",
             "email": "newemployee@example.com",
-            "department": department.pk,
             "role": User.ROLE_ADMIN,
             "password1": "StrongPass123!",
             "password2": "StrongPass123!",
         })
         self.assertRedirects(response, reverse("accounts:login"))
         user = User.objects.get(username="newemployee")
-        self.assertEqual(user.role, User.ROLE_EMPLOYEE)
-        self.assertEqual(user.department, department)
+        self.assertEqual(user.role, User.ROLE_ADMIN)
+        self.assertFalse(user.company_id)
+        self.assertFalse(user.administered_companies.exists())
+        self.client.force_login(user)
+        self.client.post(reverse("accounts:company_registration_request"), {
+            "company_name": "Pending Co", "address": "Main Street",
+        })
+        dashboard = self.client.get(reverse("accounts:admin_dashboard"))
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertContains(dashboard, "Waiting for approval")
 
     def test_invalid_return_condition_is_rejected_by_database(self):
         with self.assertRaises(IntegrityError):

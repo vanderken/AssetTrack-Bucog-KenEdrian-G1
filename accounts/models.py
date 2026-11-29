@@ -61,9 +61,6 @@ class User(AbstractUser):
         blank=True,
         related_name="members",
     )
-    department = models.ForeignKey(
-        "assets.Department", on_delete=models.SET_NULL, null=True, blank=True, related_name="members"
-    )
     profile_photo = models.ImageField(upload_to="profile_photos/", null=True, blank=True)
 
     class Meta(AbstractUser.Meta):
