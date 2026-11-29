@@ -59,6 +59,23 @@ class BorrowingRequestRequirementTests(TestCase):
         self.assertEqual(checkout.requested_category, self.category)
         self.assertEqual(checkout.status, Checkout.STATUS_PENDING)
 
+    def test_request_rejects_inventory_device_and_new_device_options_together(self):
+        form = CheckoutRequestForm(data={
+            "device": self.device.pk,
+            "requested_device_name": "Another device",
+            "purpose": "Testing conflicting options",
+        }, company=self.company)
+        self.assertFalse(form.is_valid())
+        self.assertIn("__all__", form.errors)
+
+    def test_request_rejects_category_without_new_device_name(self):
+        form = CheckoutRequestForm(data={
+            "requested_category": self.category.pk,
+            "purpose": "Testing incomplete new device option",
+        }, company=self.company)
+        self.assertFalse(form.is_valid())
+        self.assertIn("__all__", form.errors)
+
     def test_request_requires_device_or_new_model(self):
         form = CheckoutRequestForm(data={"purpose": "No target"}, company=self.company)
         self.assertFalse(form.is_valid())
