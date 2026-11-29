@@ -49,6 +49,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "assettrack.middleware.AdminAccessMiddleware",
     "accounts.middleware.DisabledCompanyMiddleware",
     "assettrack.middleware.Custom404Middleware",
     "assettrack.middleware.Custom500Middleware",
