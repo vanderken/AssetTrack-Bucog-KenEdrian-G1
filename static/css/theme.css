@@ -84,6 +84,7 @@ a:hover {
 }
 
 .at-sidebar a {
+  position: relative;
   color: #94a3b8;
   text-decoration: none;
   display: flex;
@@ -100,6 +101,28 @@ a:hover {
   font-size: 1.1rem;
   color: #cbd5e1;
 }
+
+.nav-notification-badge,
+.notification-corner-badge {
+  min-width: 21px;
+  height: 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #dc3545;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3);
+}
+
+.notification-corner-badge { position: absolute; top: 9px; right: 10px; }
+.at-sidebar a .nav-notification-badge { position: absolute; top: 5px; right: 6px; margin: 0; }
+.at-stat { position: relative; }
 
 .at-sidebar a:hover {
   background-color: rgba(255, 255, 255, 0.06);

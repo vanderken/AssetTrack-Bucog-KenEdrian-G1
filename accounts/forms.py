@@ -1,7 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
-from assets.models import Department
 from .models import User, Company
 
 
@@ -9,23 +8,24 @@ class RegistrationForm(UserCreationForm):
     email = forms.EmailField(required=True)
     first_name = forms.CharField(required=True, max_length=150)
     last_name = forms.CharField(required=True, max_length=150)
-    department = forms.ModelChoiceField(
-        queryset=Department.objects.all(),
-        required=False,
-        empty_label="-- No department --",
+    role = forms.ChoiceField(
+        choices=[
+            (User.ROLE_EMPLOYEE, "Regular employee"),
+            (User.ROLE_ADMIN, "Company admin / company owner"),
+        ],
     )
 
     class Meta:
         model = User
         fields = [
-            "username", "first_name", "last_name", "email", "department",
+            "username", "first_name", "last_name", "email", "role",
             "password1", "password2",
         ]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
-            if isinstance(field, forms.ModelChoiceField):
+            if isinstance(field, forms.ChoiceField):
                 field.widget.attrs["class"] = "form-select"
             else:
                 field.widget.attrs["class"] = "form-control"
@@ -46,7 +46,7 @@ class RegistrationForm(UserCreationForm):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "email", "contact_number", "department", "profile_photo"]
+        fields = ["first_name", "last_name", "email", "contact_number", "profile_photo"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -92,4 +92,17 @@ class CompanyJoinForm(forms.Form):
         label="Company Code",
         max_length=32,
         widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. CMP-A83B1C"}),
+    )
+
+
+class CompanyRegistrationRequestForm(forms.Form):
+    company_name = forms.CharField(
+        label="Company name",
+        max_length=200,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Enter your company name"}),
+    )
+    address = forms.CharField(
+        label="Company address (optional)",
+        required=False,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3, "placeholder": "Enter the company address"}),
     )

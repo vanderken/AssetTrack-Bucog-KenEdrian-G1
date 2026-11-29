@@ -49,7 +49,8 @@ class DeviceAdmin(CompanyScopedAdmin):
 
 @register(Category, site=assettrack_admin)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ("name", "is_custom")
+    fields = ("name",)
+    list_display = ("name",)
 
 
 @register(Checkout, site=assettrack_admin)

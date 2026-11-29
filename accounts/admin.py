@@ -4,8 +4,6 @@ from django.contrib.auth.admin import UserAdmin
 
 from assettrack.admin_site import assettrack_admin
 
-from assets.models import Department
-
 from .models import User, Company, CompanyMembershipRequest
 
 
@@ -39,7 +37,7 @@ class CompanyScopedAdminMixin:
 @register(User, site=assettrack_admin)
 class AssetTrackUserAdmin(CompanyScopedAdminMixin, UserAdmin):
     fieldsets = UserAdmin.fieldsets + (
-        ("Role & Company", {"fields": ("role", "company", "department", "contact_number", "profile_photo")}),
+        ("Role & Company", {"fields": ("role", "company", "contact_number", "profile_photo")}),
     )
     list_display = ("username", "email", "role", "company", "is_active")
     list_filter = ("role", "company", "is_active")
@@ -56,8 +54,3 @@ class CompanyMembershipRequestAdmin(CompanyScopedAdminMixin, admin.ModelAdmin):
     company_filter = "company"
     list_display = ("user", "company", "request_type", "status", "created_at")
     list_filter = ("request_type", "status")
-
-
-@register(Department, site=assettrack_admin)
-class DepartmentAdmin(admin.ModelAdmin):
-    list_display = ("name",)

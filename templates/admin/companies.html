@@ -1,0 +1,19 @@
+{% extends "admin/base_site.html" %}
+{% block admin_heading %}Companies{% endblock %}
+{% block admin_subheading %}{{ companies|length }} companies on this AssetTrack installation.{% endblock %}
+{% block admin_actions %}<a href="{% url 'admin:index' %}" class="btn btn-sm btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Admin home</a>{% endblock %}
+{% block content %}
+{% if registration_requests %}<section class="admin-requests" id="requests"><div class="admin-section-heading"><div><h4>Company registration requests</h4><p>Review owner requests before enabling company features.</p></div><span class="admin-request-count">{{ registration_requests|length }} pending</span></div>{% for item in registration_requests %}<article class="admin-company-row"><div class="admin-company-main"><span class="admin-company-icon"><i class="bi bi-building-add"></i></span><div><h5>{{ item.company_name }}</h5><div class="admin-muted">Owner: {{ item.user.get_full_name|default:item.user.username }} | {{ item.user.email }}{% if item.address %}<br>{{ item.address }}{% endif %}</div></div></div><span class="admin-status is-disabled">Pending</span><div class="admin-row-actions"><form method="post" action="{% url 'admin:review_company_registration' item.id 'approve' %}">{% csrf_token %}<button class="btn btn-sm btn-success">Approve</button></form><form method="post" action="{% url 'admin:review_company_registration' item.id 'reject' %}" data-confirm="Decline the company registration request for {{ item.company_name }}?"><button class="btn btn-sm btn-outline-danger">Decline</button></form></div></article>{% endfor %}</section>{% endif %}
+<div class="admin-list">
+{% for company in companies %}
+  <article class="admin-company-row">
+    <div class="admin-company-main"><span class="admin-company-icon"><i class="bi bi-building"></i></span><div><h5>{{ company.name }}</h5><div class="admin-muted">{{ company.code }} | {{ company.members.count }} employees{% if company.admin %} | Admin {{ company.admin.username }}{% endif %}</div></div></div>
+    <span class="admin-status {% if company.is_active %}is-active{% else %}is-disabled{% endif %}">{% if company.is_active %}Active{% else %}Disabled{% endif %}</span>
+    <div class="admin-row-actions">
+      <form method="post" action="{% url 'admin:toggle_company' company.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-light">{% if company.is_active %}Disable{% else %}Enable{% endif %}</button></form>
+      <form method="post" action="{% url 'admin:delete_company' company.id %}" data-confirm="Delete {{ company.name }} and all {{ company.members.count }} associated employee accounts? This also removes the company's asset and request records. This cannot be undone."><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+    </div>
+  </article>
+{% empty %}<div class="admin-empty"><i class="bi bi-buildings"></i><h5>No companies yet</h5><p>Companies will appear here after they are created.</p></div>{% endfor %}
+</div>
+{% endblock %}

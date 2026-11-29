@@ -4,6 +4,11 @@ from django.urls import path, include
 from django.views.generic import RedirectView
 
 from .admin_site import assettrack_admin
+from .views import page_not_found, server_error, permission_denied
+
+handler403 = "assettrack.views.permission_denied"
+handler404 = "assettrack.views.page_not_found"
+handler500 = "assettrack.views.server_error"
 
 urlpatterns = [
     path("admin/", assettrack_admin.urls),

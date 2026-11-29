@@ -212,6 +212,8 @@ class Checkout(models.Model):
     checked_out_at = models.DateTimeField(null=True, blank=True)
     due_date = models.DateField(null=True, blank=True)
     returned_at = models.DateTimeField(null=True, blank=True)
+    return_requested = models.BooleanField(default=False)
+    return_requested_at = models.DateTimeField(null=True, blank=True)
     return_condition = models.CharField(
         max_length=20,
         choices=CONDITION_CHOICES,

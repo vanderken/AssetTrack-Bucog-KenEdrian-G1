@@ -1,11 +1,16 @@
+from unittest import mock
 from urllib.parse import urlencode
 
 from django.test import TestCase, Client
+from django.test.utils import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.contrib.messages import get_messages
 from accounts.models import User, Company
 from assets.models import Device, Category, Checkout, SystemSettings
 from assets.forms import DeviceForm, CheckoutAssignForm, CheckoutRequestForm, DEFAULT_CATEGORIES
+from assettrack import urls as project_urls
+from assettrack.views import page_not_found, server_error, permission_denied
 
 
 class CategoryAndDeviceFormTests(TestCase):
@@ -292,3 +297,213 @@ class CoreFeatureOwnershipAndValidationTests(CompanyScopingBase):
         })
         self.assertFalse(form.is_valid())
         self.assertIn("due_date", form.errors)
+
+
+class CoreFeatureHardeningTests(CompanyScopingBase):
+    """Hardening tests for the equipment borrowing lifecycle (core feature)."""
+
+    def future_date(self):
+        return (timezone.localdate() + timezone.timedelta(days=7)).isoformat()
+
+    def flash_messages(self, response):
+        return [m.message for m in get_messages(response.wsgi_request)]
+
+    def test_device_create_valid_input_creates_device(self):
+        response = self.login(self.admin_a).post(reverse("assets:device_create"), {
+            "asset_tag": "A-009",
+            "serial_number": "SN-009",
+            "model_name": "ThinkPad X1 Carbon",
+            "status": Device.STATUS_AVAILABLE,
+            "category": str(self.laptop.pk),
+        })
+        self.assertRedirects(response, reverse("assets:device_list"))
+        self.assertEqual(Device.objects.get(asset_tag="A-009").company, self.company_a)
+        self.assertEqual(Device.objects.get(asset_tag="A-009").created_by, self.admin_a)
+        messages = self.flash_messages(response)
+        self.assertTrue(any("successfully added" in m for m in messages), messages)
+
+    def test_device_create_rejects_duplicate_asset_tag(self):
+        before = Device.objects.count()
+        response = self.login(self.admin_a).post(reverse("assets:device_create"), {
+            "asset_tag": self.dev_a.asset_tag,
+            "model_name": "Duplicate Tag",
+            "status": Device.STATUS_AVAILABLE,
+            "category": str(self.laptop.pk),
+        })
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            "Device with this Asset Tag already exists.",
+            form.errors["asset_tag"],
+        )
+        self.assertEqual(Device.objects.count(), before)
+
+    def test_device_form_rejects_invalid_status_choice(self):
+        form = DeviceForm(data={
+            "asset_tag": "A-010",
+            "model_name": "Bad Status Device",
+            "status": "bogus",
+            "category": str(self.laptop.pk),
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("status", form.errors)
+
+    def test_core_feature_views_require_login(self):
+        client = Client()
+        for name in ["assets:device_list", "assets:device_create", "assets:active_checkouts",
+                     "assets:checkout_requests", "assets:checkout_assign", "assets:maintenance_list"]:
+            response = client.get(reverse(name))
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(response.url.startswith(reverse("accounts:login")))
+
+    def test_employee_cannot_access_admin_device_views(self):
+        response = self.login(self.emp_a).get(reverse("assets:device_list"))
+        self.assertEqual(response.status_code, 403)
+        response = self.login(self.emp_a).get(reverse("assets:device_create"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_cannot_access_another_company_device_by_id(self):
+        client = self.login(self.admin_a)
+        # Edit another company's device by guessing its ID.
+        self.assertEqual(client.get(reverse("assets:device_edit", args=[self.dev_b.pk])).status_code, 404)
+        # Delete another company's device by guessing its ID.
+        response = client.post(reverse("assets:device_delete", args=[self.dev_b.pk]))
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Device.objects.filter(pk=self.dev_b.pk).exists())
+
+    def test_checkout_request_valid_input_creates_pending_loan(self):
+        before = Checkout.objects.count()
+        response = self.login(self.emp_a).post(reverse("assets:my_checkout_request"), {
+            "requested_device_name": "Dell Latitude 7440",
+            "requested_category": self.laptop.pk,
+            "purpose": "Field work",
+        })
+        self.assertRedirects(response, reverse("accounts:employee_dashboard"))
+        self.assertEqual(Checkout.objects.count(), before + 1)
+        loan = Checkout.objects.latest("pk")
+        self.assertEqual(loan.employee, self.emp_a)
+        self.assertEqual(loan.company, self.company_a)
+        self.assertEqual(loan.status, Checkout.STATUS_PENDING)
+        messages = self.flash_messages(response)
+        self.assertTrue(any("submitted successfully" in m for m in messages), messages)
+
+    def test_checkout_request_rejects_no_device_and_no_name(self):
+        before = Checkout.objects.count()
+        response = self.login(self.emp_a).post(reverse("assets:my_checkout_request"), {
+            "purpose": "test",
+        })
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            "Please select an existing available device or enter the name of the new device you need.",
+            form.non_field_errors(),
+        )
+        self.assertEqual(Checkout.objects.count(), before)
+
+    def test_dashboard_hides_another_employees_checkout(self):
+        Checkout.objects.create(
+            company=self.company_a, device=self.dev_a, employee=self.emp_a,
+            created_by=self.emp_a, status=Checkout.STATUS_ACTIVE,
+        )
+        response = self.login(self.emp_b).get(reverse("accounts:employee_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(self.dev_a, [c.device for c in response.context["my_active"]])
+
+    def test_assign_prevents_double_booking_of_a_device(self):
+        # An active checkout exists on an available device (inconsistent state
+        # that must still be rejected by the assignment flow).
+        Checkout.objects.create(
+            company=self.company_a, device=self.dev_a, employee=self.emp_a,
+            created_by=self.admin_a, status=Checkout.STATUS_ACTIVE,
+        )
+        response = self.login(self.admin_a).post(reverse("assets:checkout_assign"), {
+            "device": self.dev_a.pk,
+            "employee": self.emp_a.pk,
+            "due_date": self.future_date(),
+            "purpose": "second loan",
+        })
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        self.assertFalse(form.is_valid())
+        self.assertIn(
+            "That device already has an active checkout.",
+            form.errors["device"],
+        )
+        self.assertEqual(
+            Checkout.objects.filter(device=self.dev_a, status=Checkout.STATUS_ACTIVE).count(), 1
+        )
+
+    def test_return_rejects_invalid_condition(self):
+        checkout = Checkout.objects.create(
+            company=self.company_a, device=self.dev_a, employee=self.emp_a,
+            created_by=self.admin_a, status=Checkout.STATUS_ACTIVE,
+        )
+        response = self.login(self.admin_a).post(reverse("assets:checkout_return", args=[checkout.pk]), {
+            "return_condition": "not-a-condition",
+        })
+        self.assertRedirects(response, reverse("assets:active_checkouts"))
+        checkout.refresh_from_db()
+        self.assertEqual(checkout.status, Checkout.STATUS_ACTIVE)
+
+    def test_delete_device_shows_confirmation_then_removes(self):
+        response = self.login(self.admin_a).get(reverse("assets:device_delete", args=[self.dev_a.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "assets/device_confirm_delete.html")
+        response = self.login(self.admin_a).post(reverse("assets:device_delete", args=[self.dev_a.pk]))
+        self.assertRedirects(response, reverse("assets:device_list"))
+        self.assertFalse(Device.objects.filter(pk=self.dev_a.pk).exists())
+
+
+class ErrorPageTests(TestCase):
+    """Custom 404/500 pages must replace Django's technical debug pages."""
+
+    def test_urlconf_declares_custom_error_handlers(self):
+        self.assertEqual(project_urls.handler403, "assettrack.views.permission_denied")
+        self.assertEqual(project_urls.handler404, "assettrack.views.page_not_found")
+        self.assertEqual(project_urls.handler500, "assettrack.views.server_error")
+
+    @override_settings(DEBUG=False)
+    def test_unknown_url_renders_custom_404_page(self):
+        client = Client(headers={"Host": "localhost"})
+        response = client.get("/assets/this-path-does-not-exist/")
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, "404.html")
+        self.assertContains(response, "Page not found", status_code=404)
+        self.assertNotContains(response, "Traceback", status_code=404)
+
+    @override_settings(DEBUG=False)
+    def test_server_error_renders_custom_500_page(self):
+        # A dedicated URLconf so a view can raise without being shadowed by
+        # the function reference captured in assets.urls at import time.
+        import types
+        from django.urls import path
+        from assettrack.views import page_not_found, server_error, permission_denied
+
+        def boom(request):
+            raise RuntimeError("something broke")
+
+        test_urls = types.ModuleType("hardening_test_urls")
+        test_urls.boom = boom
+        test_urls.handler404 = page_not_found
+        test_urls.handler500 = server_error
+        test_urls.urlpatterns = [path("boom/", boom)]
+
+        client = Client(raise_request_exception=False, headers={"Host": "localhost"})
+        with override_settings(ROOT_URLCONF=test_urls):
+            response = client.get("/boom/")
+        self.assertEqual(response.status_code, 500)
+        self.assertTemplateUsed(response, "500.html")
+        self.assertContains(response, "Something went wrong", status_code=500)
+        self.assertNotContains(response, "Traceback", status_code=500)
+
+    def test_error_views_return_correct_status_codes_directly(self):
+        from django.test import RequestFactory
+        factory = RequestFactory()
+        response403 = permission_denied(factory.get("/forbidden/"), Exception("denied"))
+        self.assertEqual(response403.status_code, 403)
+        response404 = page_not_found(factory.get("/missing/"), Exception("not found"))
+        self.assertEqual(response404.status_code, 404)
+        response500 = server_error(factory.get("/error/"))
+        self.assertEqual(response500.status_code, 500)

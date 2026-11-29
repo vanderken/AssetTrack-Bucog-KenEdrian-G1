@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from .models import Device, Category, Department, Checkout, MaintenanceLog, SystemSettings
+from .models import Device, Category, Checkout, MaintenanceLog, SystemSettings
 
 
 def _bootstrapify(fields):
@@ -211,7 +211,7 @@ class CheckoutAssignForm(forms.ModelForm):
         self.fields["device"].empty_label = "-- Select Available Device --"
         self.fields["employee"].empty_label = "-- Select Company Employee --"
         self.fields["employee"].label_from_instance = lambda user: (
-            f"{user.get_full_name()} (@{user.username})" if user.get_full_name() else f"@{user.username}"
+            f"{user.get_full_name()} ({user.username})" if user.get_full_name() else user.username
         )
 
     def clean(self):
@@ -269,12 +269,6 @@ class MaintenanceLogForm(forms.ModelForm):
 class CategoryForm(forms.ModelForm):
     class Meta:
         model = Category
-        fields = ["name", "is_custom"]
-
-
-class DepartmentForm(forms.ModelForm):
-    class Meta:
-        model = Department
         fields = ["name"]
 
 
@@ -297,5 +291,5 @@ def _apply_bootstrap_init(cls):
     return cls
 
 
-for _cls in [MaintenanceLogForm, CategoryForm, DepartmentForm, SystemSettingsForm]:
+for _cls in [MaintenanceLogForm, CategoryForm, SystemSettingsForm]:
     _apply_bootstrap_init(_cls)
