@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 
@@ -110,6 +111,12 @@ class Device(models.Model):
             models.Index(fields=["category"]),
             models.Index(fields=["company"]),
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=["available", "borrowed", "repair"]),
+                name="device_status_valid",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.asset_tag} - {self.model_name}"
@@ -212,6 +219,21 @@ class Checkout(models.Model):
             models.Index(fields=["status"]),
             models.Index(fields=["employee", "status"]),
             models.Index(fields=["company"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=["pending", "active", "returned", "rejected"]),
+                name="checkout_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(status__in=["pending", "active", "rejected"])
+                    | Q(return_condition__in=[
+                        "good", "minor_wear", "damaged", "needs_repair",
+                    ])
+                ),
+                name="returned_checkout_condition_valid",
+            ),
         ]
 
     @property
