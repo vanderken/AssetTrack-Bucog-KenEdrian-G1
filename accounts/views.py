@@ -49,9 +49,8 @@ class AssetTrackLoginView(LoginView):
 
     def form_invalid(self, form):
         non_field_errors = form.non_field_errors()
-        if non_field_errors:
-            for error in non_field_errors:
-                messages.error(self.request, str(error))
+        if any("company has been disabled" in str(error).lower() for error in non_field_errors):
+            messages.error(self.request, "This company has been disabled. Please contact the system administrator.")
         else:
             messages.error(self.request, "Invalid username or password.")
         return super().form_invalid(form)
