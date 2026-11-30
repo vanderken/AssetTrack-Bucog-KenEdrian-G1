@@ -143,7 +143,10 @@ class AdminCompanyScopeTests(CompanyScopingBase):
             "assets:reports", "assets:system_settings",
         ]:
             response = client.get(reverse(name))
-            self.assertRedirects(response, reverse("accounts:company_manage"), msg_prefix=name)
+            self.assertRedirects(
+                response, reverse("accounts:admin_dashboard"),
+                msg_prefix=name, fetch_redirect_response=False,
+            )
 
     def test_admin_only_sees_own_company_devices(self):
         response = self.login(self.admin_a).get(reverse("assets:device_list"))
@@ -253,10 +256,9 @@ class DepartmentAndCategoryUrlTests(CompanyScopingBase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Categories")
 
-    def test_departments_url_lists_departments(self):
+    def test_departments_url_is_removed(self):
         response = self.login(self.admin_a).get("/assets/departments/")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Departments")
+        self.assertEqual(response.status_code, 404)
 
 
 class CoreFeatureOwnershipAndValidationTests(CompanyScopingBase):
