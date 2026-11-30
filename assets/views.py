@@ -481,7 +481,11 @@ def my_checkout_request(request):
         raise PermissionDenied
 
     if request.method == "POST":
-        form = CheckoutRequestForm(request.POST, company=request.user.company)
+        form = CheckoutRequestForm(
+            request.POST,
+            company=request.user.company,
+            employee=request.user,
+        )
         if form.is_valid():
             checkout = form.save(commit=False)
             checkout.employee = request.user
@@ -494,7 +498,7 @@ def my_checkout_request(request):
             return redirect("accounts:employee_dashboard")
         messages.error(request, "Please fix the errors below.")
     else:
-        form = CheckoutRequestForm(company=request.user.company)
+        form = CheckoutRequestForm(company=request.user.company, employee=request.user)
     return render(request, "assets/checkout_request_form.html", {"form": form})
 
 

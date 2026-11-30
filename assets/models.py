@@ -240,6 +240,11 @@ class Checkout(models.Model):
                 ]),
                 name="return_condition_valid",
             ),
+            models.UniqueConstraint(
+                fields=["device"],
+                condition=Q(status="active", device__isnull=False),
+                name="one_active_checkout_per_device",
+            ),
         ]
 
     def clean(self):
