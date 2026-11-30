@@ -39,6 +39,11 @@ class AssetTrackLoginView(LoginView):
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
 
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.is_superuser:
+            return redirect("admin:index")
+        return super().dispatch(request, *args, **kwargs)
+
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
         form.fields["username"].widget.attrs["class"] = "form-control"
@@ -46,15 +51,20 @@ class AssetTrackLoginView(LoginView):
         return form
 
     def form_invalid(self, form):
-        non_field_errors = form.non_field_errors()
-        if any("company has been disabled" in str(error).lower() for error in non_field_errors):
+        non_field_errors = [str(error).lower() for error in form.non_field_errors()]
+        if any("company has been disabled" in error for error in non_field_errors):
             messages.error(self.request, "This company has been disabled. Please contact the system administrator.")
+        elif any("platform administrator" in error for error in non_field_errors):
+            messages.error(self.request, "To access a platform administrator account, please log in at the designated portal link.")
         else:
             messages.error(self.request, "Invalid username or password.")
         return super().form_invalid(form)
 
     def form_valid(self, form):
         user = form.get_user()
+        if user.is_superuser:
+            form.add_error(None, "To access a platform administrator account, please log in at the designated portal link.")
+            return self.form_invalid(form)
         company = user.company or user.administered_companies.first()
         if company and not company.is_active:
             form.add_error(None, "This company has been disabled. Please contact the system administrator.")
@@ -82,7 +92,7 @@ def register_view(request):
 
 @login_required
 def logout_view(request):
-    # GET must be safe: only POST actually logs the user out.
+
     if request.method == "POST":
         logout(request)
         messages.success(request, "You have been logged out.")
@@ -91,6 +101,8 @@ def logout_view(request):
 
 @login_required
 def dashboard_redirect(request):
+    if request.user.is_superuser:
+        return redirect("admin:index")
     if request.user.role == User.ROLE_ADMIN:
         return redirect("accounts:admin_dashboard")
     return redirect("accounts:employee_dashboard")

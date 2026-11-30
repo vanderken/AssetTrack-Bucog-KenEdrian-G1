@@ -12,6 +12,7 @@ handler500 = "assettrack.views.server_error"
 
 urlpatterns = [
     path("admin/", assettrack_admin.urls),
+    path("admin", RedirectView.as_view(pattern_name="admin:index", permanent=False)),
     path("accounts/", include("accounts.urls")),
     path("assets/", include("assets.urls")),
     path("", RedirectView.as_view(pattern_name="accounts:login", permanent=False)),
