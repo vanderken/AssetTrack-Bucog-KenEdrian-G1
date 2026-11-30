@@ -1,10 +1,11 @@
 {% extends "admin/base_site.html" %}
-{% block admin_heading %}{% if company %}{{ company.name }} employees{% elif unassigned %}Users without a company{% else %}Users{% endif %}{% endblock %}
-{% block admin_subheading %}{% if company %}Review employee accounts and their AssetTrack roles.{% elif unassigned %}Manage accounts waiting to join or register a company.{% else %}Select a company or view users who have no company.{% endif %}{% endblock %}
+{% block admin_heading %}{% if company %}{{ company.name }} employees{% elif unassigned %}Users without a company{% elif system_admins_page %}System admins{% else %}Users{% endif %}{% endblock %}
+{% block admin_subheading %}{% if company %}Review employee accounts and their AssetTrack roles.{% elif unassigned %}Manage accounts waiting to join or register a company.{% elif system_admins_page %}Platform superuser accounts with system-wide access.{% else %}Select a company or view users who have no company.{% endif %}{% endblock %}
 {% block admin_actions %}<a href="{% url 'admin:index' %}" class="btn btn-sm btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Admin home</a>{% endblock %}
 {% block content %}
-{% if not company and not unassigned %}
+{% if not company and not unassigned and not system_admins_page %}
 <div class="admin-card-grid admin-company-cards">
+  <a class="admin-home-card" href="{% url 'admin:system_admins' %}"><span class="admin-card-icon"><i class="bi bi-shield-lock"></i></span><span class="admin-card-title">System admins</span><span class="admin-card-copy">Review platform superuser accounts.</span><span class="admin-card-meta">{{ system_admin_count }} accounts <i class="bi bi-arrow-right"></i></span></a>
   <a class="admin-home-card" href="{% url 'admin:unassigned_users' %}"><span class="admin-card-icon"><i class="bi bi-person-dash"></i></span><span class="admin-card-title">Users with no company</span><span class="admin-card-copy">Review users waiting to join or register a company.</span><span class="admin-card-meta">View unassigned users <i class="bi bi-arrow-right"></i></span></a>
   {% for item in companies %}<a class="admin-home-card" href="{% url 'admin:company_users' item.id %}"><span class="admin-card-icon"><i class="bi bi-building"></i></span><span class="admin-card-title">{{ item.name }}</span><span class="admin-card-copy">{{ item.members.count }} employees | {% if item.is_active %}Active{% else %}Disabled{% endif %}</span><span class="admin-card-meta">View employees <i class="bi bi-arrow-right"></i></span></a>{% empty %}<div class="admin-empty"><h5>No companies yet</h5></div>{% endfor %}
 </div>
