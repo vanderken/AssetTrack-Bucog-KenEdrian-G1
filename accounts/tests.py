@@ -1,7 +1,7 @@
 from django.contrib.messages import get_messages
 from django.test import TestCase, Client
 from django.urls import reverse
-from .models import User, Company, CompanyMembershipRequest
+from .models import User, Company, CompanyMembershipRequest, CompanyRegistrationRequest
 
 
 class CompanyManagementTests(TestCase):
@@ -24,23 +24,20 @@ class CompanyManagementTests(TestCase):
         self.employee_client = Client()
         self.employee_client.force_login(self.employee)
 
-    def test_admin_can_setup_company_name_address_and_code(self):
-        url = reverse("accounts:company_manage")
+    def test_company_admin_registration_waits_for_system_approval(self):
+        url = reverse("accounts:company_registration_request")
         data = {
-            "name": "Acme Technologies",
+            "company_name": "Acme Technologies",
             "address": "123 Tech Blvd, Suite 400",
-            "code": "CMP-ACME99",
         }
         response = self.admin_client.post(url, data)
-        self.assertRedirects(response, url)
-
-        company = Company.objects.filter(code="CMP-ACME99").first()
-        self.assertIsNotNone(company)
-        self.assertEqual(company.name, "Acme Technologies")
-        self.assertEqual(company.address, "123 Tech Blvd, Suite 400")
-        self.assertEqual(company.admin, self.admin)
+        self.assertRedirects(response, reverse("accounts:admin_dashboard"))
+        registration = CompanyRegistrationRequest.objects.get(user=self.admin)
+        self.assertEqual(registration.company_name, "Acme Technologies")
+        self.assertEqual(registration.status, CompanyRegistrationRequest.STATUS_PENDING)
+        self.assertFalse(Company.objects.filter(name="Acme Technologies").exists())
         self.admin.refresh_from_db()
-        self.assertEqual(self.admin.company, company)
+        self.assertIsNone(self.admin.company)
 
     def test_admin_can_regenerate_company_code(self):
         company = Company.objects.create(
@@ -318,6 +315,7 @@ class StandardFeatureRegressionTests(TestCase):
             "first_name": "New",
             "last_name": "Employee",
             "email": "new_employee@example.com",
+            "role": User.ROLE_EMPLOYEE,
             "password1": "AssetTrack123!",
             "password2": "AssetTrack123!",
         })

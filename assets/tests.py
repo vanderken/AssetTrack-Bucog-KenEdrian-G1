@@ -80,6 +80,20 @@ class CategoryAndDeviceFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("custom_category", form.errors)
 
+    def test_device_form_rejects_warranty_before_purchase(self):
+        DeviceForm()
+        laptop_cat = Category.objects.get(name="Laptop")
+        form = DeviceForm(data={
+            "asset_tag": "DEV-WARR-001",
+            "model_name": "Warranty Check Device",
+            "status": Device.STATUS_AVAILABLE,
+            "category": str(laptop_cat.pk),
+            "purchase_date": "2026-01-02",
+            "warranty_expiry": "2026-01-01",
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("warranty_expiry", form.errors)
+
     def test_serial_number_optional_multiple_empty_devices(self):
         DeviceForm()
         laptop_cat = Category.objects.get(name="Laptop")
@@ -143,7 +157,10 @@ class AdminCompanyScopeTests(CompanyScopingBase):
             "assets:reports", "assets:system_settings",
         ]:
             response = client.get(reverse(name))
-            self.assertRedirects(response, reverse("accounts:company_manage"), msg_prefix=name)
+            self.assertRedirects(
+                response, reverse("accounts:admin_dashboard"),
+                msg_prefix=name, fetch_redirect_response=False,
+            )
 
     def test_admin_only_sees_own_company_devices(self):
         response = self.login(self.admin_a).get(reverse("assets:device_list"))
@@ -253,10 +270,9 @@ class DepartmentAndCategoryUrlTests(CompanyScopingBase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Categories")
 
-    def test_departments_url_lists_departments(self):
+    def test_departments_url_is_removed(self):
         response = self.login(self.admin_a).get("/assets/departments/")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Departments")
+        self.assertEqual(response.status_code, 404)
 
 
 class CoreFeatureOwnershipAndValidationTests(CompanyScopingBase):
@@ -472,6 +488,37 @@ class ErrorPageTests(TestCase):
         self.assertTemplateUsed(response, "404.html")
         self.assertContains(response, "Page not found", status_code=404)
         self.assertNotContains(response, "Traceback", status_code=404)
+
+    @override_settings(DEBUG=True)
+    def test_unknown_url_renders_custom_404_page_in_debug_mode(self):
+        client = Client(headers={"Host": "localhost"})
+        response = client.get("/assets/this-path-does-not-exist/")
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, "404.html")
+        self.assertNotContains(response, "Using the URLconf defined", status_code=404)
+        self.assertNotContains(response, "Traceback", status_code=404)
+
+    @override_settings(DEBUG=True)
+    def test_server_error_in_debug_mode_hides_traceback(self):
+        import types
+        from django.urls import path
+
+        def boom(request):
+            raise RuntimeError("something broke")
+
+        test_urls = types.ModuleType("debug_500_urls")
+        test_urls.boom = boom
+        test_urls.handler404 = page_not_found
+        test_urls.handler500 = server_error
+        test_urls.urlpatterns = [path("boom/", boom)]
+
+        client = Client(raise_request_exception=False, headers={"Host": "localhost"})
+        with mock.patch("assettrack.middleware.logger"):
+            with override_settings(ROOT_URLCONF=test_urls):
+                response = client.get("/boom/")
+        self.assertEqual(response.status_code, 500)
+        self.assertTemplateUsed(response, "500.html")
+        self.assertNotContains(response, "Traceback", status_code=500)
 
     @override_settings(DEBUG=False)
     def test_server_error_renders_custom_500_page(self):

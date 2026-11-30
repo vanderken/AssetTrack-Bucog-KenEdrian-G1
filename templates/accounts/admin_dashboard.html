@@ -20,13 +20,14 @@
 </div>
 
 {% if company %}
-<div class="alert alert-info d-flex justify-content-between align-items-center mb-4">
+<div class="alert alert-info d-flex justify-content-between align-items-center mb-4 position-relative">
+  {% if admin_notification_counts.company_requests %}<span class="notification-corner-badge" aria-label="{{ admin_notification_counts.company_requests }} pending company requests">{{ admin_notification_counts.company_requests }}</span>{% endif %}
   <div>
     <i class="bi bi-building me-2"></i>
     <strong>{{ company.name }}</strong>
     <span class="text-secondary ms-2">&middot; Invite Code: <code class="text-info fw-bold">{{ company.code }}</code></span>
   </div>
-  <a href="{% url 'accounts:company_manage' %}" class="btn btn-sm btn-outline-info">Manage Company{% if admin_notification_counts.company_requests %}<span class="nav-notification-badge ms-2">{{ admin_notification_counts.company_requests }}</span>{% endif %} &rarr;</a>
+  <a href="{% url 'accounts:company_manage' %}" class="btn btn-sm btn-outline-info">Manage Company &rarr;</a>
 </div>
 {% else %}
 <div class="alert alert-warning d-flex justify-content-between align-items-center mb-4">

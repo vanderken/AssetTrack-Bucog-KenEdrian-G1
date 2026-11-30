@@ -46,6 +46,20 @@ class BorrowingRequestRequirementTests(TestCase):
         self.assertIsNotNone(checkout.requested_at)
         self.assertLessEqual(checkout.requested_at, timezone.now())
 
+    def test_duplicate_pending_request_is_rejected(self):
+        self.client.force_login(self.employee)
+        self.client.post(self.url, {
+            "device": self.device.pk,
+            "purpose": "First request",
+        })
+        response = self.client.post(self.url, {
+            "device": self.device.pk,
+            "purpose": "Duplicate request",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("device", response.context["form"].errors)
+        self.assertEqual(Checkout.objects.count(), 1)
+
     def test_employee_can_request_new_model(self):
         self.client.force_login(self.employee)
         response = self.client.post(self.url, {
@@ -58,6 +72,23 @@ class BorrowingRequestRequirementTests(TestCase):
         self.assertIsNone(checkout.device)
         self.assertEqual(checkout.requested_category, self.category)
         self.assertEqual(checkout.status, Checkout.STATUS_PENDING)
+
+    def test_request_rejects_inventory_device_and_new_device_options_together(self):
+        form = CheckoutRequestForm(data={
+            "device": self.device.pk,
+            "requested_device_name": "Another device",
+            "purpose": "Testing conflicting options",
+        }, company=self.company)
+        self.assertFalse(form.is_valid())
+        self.assertIn("__all__", form.errors)
+
+    def test_request_rejects_category_without_new_device_name(self):
+        form = CheckoutRequestForm(data={
+            "requested_category": self.category.pk,
+            "purpose": "Testing incomplete new device option",
+        }, company=self.company)
+        self.assertFalse(form.is_valid())
+        self.assertIn("__all__", form.errors)
 
     def test_request_requires_device_or_new_model(self):
         form = CheckoutRequestForm(data={"purpose": "No target"}, company=self.company)

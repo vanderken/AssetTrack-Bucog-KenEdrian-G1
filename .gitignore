@@ -5,5 +5,6 @@ db.sqlite3
 media/
 staticfiles/
 venv/
+.venv/
 SETUP.md
 PLAN_COMMIT.md

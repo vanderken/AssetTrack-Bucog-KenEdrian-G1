@@ -1,7 +1,7 @@
 from django.shortcuts import render
 
 
-def page_not_found(request, exception):
+def page_not_found(request, exception=None):
     """Custom 404 page: never leak Django's technical debug detail."""
     return render(request, "404.html", status=404)
 

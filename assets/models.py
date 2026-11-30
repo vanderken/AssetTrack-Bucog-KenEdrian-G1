@@ -6,16 +6,6 @@ from django.utils import timezone
 from django.core.validators import MinValueValidator
 
 
-class Department(models.Model):
-    name = models.CharField(max_length=120, unique=True)
-
-    class Meta:
-        ordering = ["name"]
-
-    def __str__(self):
-        return self.name
-
-
 class Category(models.Model):
     name = models.CharField(max_length=100, unique=True)
     is_custom = models.BooleanField(default=False)
@@ -249,6 +239,11 @@ class Checkout(models.Model):
                     "good", "minor_wear", "damaged", "needs_repair",
                 ]),
                 name="return_condition_valid",
+            ),
+            models.UniqueConstraint(
+                fields=["device"],
+                condition=Q(status="active", device__isnull=False),
+                name="one_active_checkout_per_device",
             ),
         ]
 

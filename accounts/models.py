@@ -1,5 +1,5 @@
 import secrets
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -7,6 +7,20 @@ from django.db.models.functions import Lower
 
 def generate_company_code():
     return f"CMP-{secrets.token_hex(3).upper()}"
+
+
+_ADMIN_ROLE = "admin"
+_EMPLOYEE_ROLE = "employee"
+
+
+class UserManager(DjangoUserManager):
+    """Keep platform superusers out of the tenant employee role."""
+
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        extra_fields.setdefault("role", _ADMIN_ROLE)
+        return super().create_superuser(
+            username, email=email, password=password, **extra_fields
+        )
 
 
 class Company(models.Model):
@@ -45,8 +59,10 @@ class Company(models.Model):
 
 
 class User(AbstractUser):
-    ROLE_ADMIN = "admin"
-    ROLE_EMPLOYEE = "employee"
+    objects = UserManager()
+
+    ROLE_ADMIN = _ADMIN_ROLE
+    ROLE_EMPLOYEE = _EMPLOYEE_ROLE
     ROLE_CHOICES = [
         (ROLE_ADMIN, "Admin"),
         (ROLE_EMPLOYEE, "Employee"),
@@ -60,9 +76,6 @@ class User(AbstractUser):
         null=True,
         blank=True,
         related_name="members",
-    )
-    department = models.ForeignKey(
-        "assets.Department", on_delete=models.SET_NULL, null=True, blank=True, related_name="members"
     )
     profile_photo = models.ImageField(upload_to="profile_photos/", null=True, blank=True)
 

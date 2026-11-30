@@ -117,6 +117,24 @@ class ApprovalAndAssignmentRequirementTests(TestCase):
             f"{reverse('assets:device_create')}?request_id={checkout.pk}&model_name=Tablet+Pro",
         )
 
+    def test_database_rejects_two_active_checkouts_for_one_device(self):
+        Checkout.objects.create(
+            company=self.company,
+            employee=self.employee,
+            device=self.device,
+            requested_device_name="",
+            status=Checkout.STATUS_ACTIVE,
+        )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Checkout.objects.create(
+                    company=self.company,
+                    employee=self.employee,
+                    device=self.device,
+                    requested_device_name="",
+                    status=Checkout.STATUS_ACTIVE,
+                )
+
     def test_invalid_checkout_status_is_rejected_by_database(self):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
