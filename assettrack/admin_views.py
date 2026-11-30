@@ -24,7 +24,7 @@ def developer_required(view):
 def dashboard(request):
     return render(request, "admin/index.html", {
         "company_count": Company.objects.count(),
-        "user_count": User.objects.count(),
+        "user_count": User.objects.filter(is_superuser=False).count(),
         "pending_company_request_count": CompanyRegistrationRequest.objects.filter(
             status=CompanyRegistrationRequest.STATUS_PENDING
         ).count(),
@@ -67,7 +67,21 @@ def delete_company(request, company_id):
 @developer_required
 def users(request):
     return render(request, "admin/users.html", {
-        "companies": Company.objects.all().order_by("name"), "company": None,
+        "companies": Company.objects.all().order_by("name"),
+        "company": None,
+        "system_admin_count": User.objects.filter(is_superuser=True).count(),
+    })
+
+
+@developer_required
+def system_admins(request):
+    return render(request, "admin/users.html", {
+        "companies": Company.objects.none(),
+        "company": None,
+        "system_admins_page": True,
+        "members": User.objects.filter(is_superuser=True).order_by(
+            "first_name", "last_name", "username"
+        ),
     })
 
 
