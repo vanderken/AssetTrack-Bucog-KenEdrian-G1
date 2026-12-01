@@ -181,12 +181,14 @@ end through every layer of the system:
    python manage.py runserver
    ```
 
-   `migrate` creates `db.sqlite3` automatically in the zero-config setup.
-   Open http://127.0.0.1:8000/ — you will be redirected to the login page.
+   `migrate` creates `db.sqlite3` automatically in the zero-config setup and
+   seeds the two Test Accounts listed below. Open http://127.0.0.1:8000/ — you
+   will be redirected to the login page.
 
-6. Register one **IT Admin** and one **Employee** account through the UI. Log in
-   as the admin to set up the company; employees join using the company code shown
-   on the admin Company page.
+6. Log in with one of the seeded Test Accounts below, or register your own
+   **IT Admin** and **Employee** accounts through the UI. Log in as the admin to
+   set up the company; employees join using the company code shown on the admin
+   Company page.
 
 7. Run the automated test suite (uses a fast isolated SQLite test database; production/Supabase data is completely unaffected):
 
@@ -245,6 +247,11 @@ served by WhiteNoise.
 | --- | --- | --- | --- |
 | IT Admin | `admin_pd2` | `AssetTrack123!` | KMB |
 | Employee | `employee_pd2` | `AssetTrack123!` | KMB |
+
+With **Option 1** (no `.env`), `python manage.py migrate` creates these accounts
+and the `KMB` company automatically in `db.sqlite3`, so you can log in at
+`/accounts/login/` immediately. The data migration is skipped for
+Supabase/live databases and for the automated test suite.
 
 ## Documentation
 
