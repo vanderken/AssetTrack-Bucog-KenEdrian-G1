@@ -6,13 +6,27 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-DEBUG = os.environ.get("DJANGO_DEBUG", "False") == "True"
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+# A fresh checkout has no .env file, so default to a self-contained local
+# setup: SQLite, DEBUG on and a development-only secret key. Supplying an
+# external database (or an explicit DB_ENGINE) switches to deployment mode.
+DB_ENV_VARS = ("DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST")
+provided_db_vars = [
+    name for name in DB_ENV_VARS if os.environ.get(name, "").strip()
+]
+requested_engine = os.environ.get("DB_ENGINE", "").strip()
+LOCAL_SETUP = not provided_db_vars and not requested_engine
+
+DEBUG = os.environ.get(
+    "DJANGO_DEBUG", "True" if LOCAL_SETUP else "False"
+) == "True"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
 if not SECRET_KEY:
-    if DEBUG:
-        SECRET_KEY = "development-only-secret-key"
+    if LOCAL_SETUP:
+        SECRET_KEY = "django-insecure-local-development-only-set-DJANGO_SECRET_KEY"
     else:
-        raise RuntimeError("DJANGO_SECRET_KEY must be set when DEBUG is disabled.")
+        raise RuntimeError(
+            "DJANGO_SECRET_KEY must be set when an external database is configured."
+        )
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
@@ -24,7 +38,9 @@ if render_host and render_host not in ALLOWED_HOSTS:
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "True") == "True"
+    SECURE_SSL_REDIRECT = os.environ.get(
+        "DJANGO_SECURE_SSL_REDIRECT", "False" if LOCAL_SETUP else "True"
+    ) == "True"
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_SECURE_HSTS_SECONDS", "31536000"))
@@ -80,19 +96,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "assettrack.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("DB_NAME"),
-        "USER": os.environ.get("DB_USER"),
-        "PASSWORD": os.environ.get("DB_PASSWORD"),
-        "HOST": os.environ.get("DB_HOST"),
-        "PORT": os.environ.get("DB_PORT", "5432"),
-        "CONN_MAX_AGE": 600,
-        "OPTIONS": {"sslmode": "require"},
-    }
-}
-
+# Tests always use a fast, isolated in-memory SQLite database.
 if "test" in sys.argv:
     DATABASES = {
         "default": {
@@ -100,16 +104,46 @@ if "test" in sys.argv:
             "NAME": ":memory:",
         }
     }
+elif LOCAL_SETUP:
+    # Zero configuration: `python manage.py migrate` just works on a clone.
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
 else:
-    missing_db_vars = [
-        name
-        for name in ("DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST")
-        if not os.environ.get(name)
-    ]
-    if missing_db_vars:
+    if not requested_engine and len(provided_db_vars) != len(DB_ENV_VARS):
+        missing = [name for name in DB_ENV_VARS if name not in provided_db_vars]
         raise RuntimeError(
-            "Missing database environment variables: " + ", ".join(missing_db_vars)
+            "Incomplete database configuration. Set all of "
+            + ", ".join(DB_ENV_VARS)
+            + " (missing: "
+            + ", ".join(missing)
+            + "), or remove them to use SQLite."
         )
+
+    engine = requested_engine or "django.db.backends.postgresql"
+    db_name = os.environ.get("DB_NAME", "").strip()
+    if not db_name and engine == "django.db.backends.sqlite3":
+        db_name = str(BASE_DIR / "db.sqlite3")
+
+    default_db = {
+        "ENGINE": engine,
+        "NAME": db_name,
+        "USER": os.environ.get("DB_USER", "").strip(),
+        "PASSWORD": os.environ.get("DB_PASSWORD", "").strip(),
+        "HOST": os.environ.get("DB_HOST", "").strip(),
+        "PORT": os.environ.get("DB_PORT", "").strip(),
+    }
+    if engine == "django.db.backends.postgresql":
+        # Supabase needs TLS; local Postgres servers may not support it.
+        # Leave DB_SSLMODE unset to let libpq negotiate automatically.
+        sslmode = os.environ.get("DB_SSLMODE", "").strip()
+        if sslmode:
+            default_db["OPTIONS"] = {"sslmode": sslmode}
+        default_db["CONN_MAX_AGE"] = 600
+    DATABASES = {"default": default_db}
 
 # Django 5.1's BaseContext.__copy__ calls super().__copy__(), which fails on
 # Python 3.14 because the base object has no __dict__. The test client and admin
