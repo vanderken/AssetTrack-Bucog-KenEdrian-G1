@@ -3,7 +3,9 @@
 AssetTrack is a Django web application for a university department that lends
 laptops, projectors, cameras, microphones and other equipment to students and
 faculty for academic activities. It replaces paper logs and spreadsheets with a
-single auditable workflow backed by PostgreSQL (Supabase).
+single auditable workflow. It runs locally with SQLite out of the box and can
+use PostgreSQL (e.g. Supabase) or another Django-supported database via
+environment variables.
 
 Users are split into two roles:
 
@@ -41,27 +43,6 @@ Administration console; it uses the same navigation, cards, tables and dark
 theme as the rest of the application rather than the stock Django admin skin.
 
 Accounts, roles and profiles are implemented. Categories are managed under **Categories** with add, edit and protected deletion. Borrowing requests require an available company device or a new-model name, and record the purpose and request timestamp. Approval and direct assignment are transactional and reject any device that already has an active checkout. Returns require an explicit condition on both the active-loan and overdue-report screens, and the database rejects a returned checkout with a blank condition. Maintenance logs require a description, accept an optional photo up to 5 MB, and a device returns to service only after every open log is resolved.
-
-## F-10 — Company Registration and Platform Control
-
-F-10 extends the account and administration layers with a self-service company
-registration workflow and a developer-only platform console.
-
-- **Registration request** — an authenticated user submits a company name and
-  an optional address at `/accounts/company/register-request/`. The
-  `CompanyRegistrationRequest` model stores the user, company name, address, a
-  status of `pending`, `approved` or `rejected`, and creation/update timestamps.
-- **Platform administration** — `/admin/` opens the custom AssetTrack
-  Administration console. Entry is restricted to superusers by the
-  `developer_required` decorator. Developers review registration requests,
-  enable or disable companies, delete companies, browse users by company,
-  change user roles and delete users.
-- **Key files** — `accounts/models.py`, `accounts/forms.py`, `accounts/views.py`,
-  `accounts/urls.py`, `assettrack/admin_site.py`, `assettrack/admin_views.py`,
-  `accounts/migrations/0008_company_registration_request.py`, and the templates
-  `templates/admin/index.html`, `templates/admin/companies.html`,
-  `templates/admin/users.html` and `templates/accounts/admin_dashboard.html`.
-- **Branch** — `feature/f10-company-registration-and-platform-control`.
 
 ## Core Feature — Equipment Borrowing Lifecycle (Vertical Slice)
 
@@ -122,7 +103,7 @@ end through every layer of the system:
 ## Tech Stack
 
 - Python 3.12+, Django 5.1.5
-- PostgreSQL via Supabase (`psycopg[binary]`)
+- SQLite by default; PostgreSQL via Supabase (`psycopg[binary]`) when configured
 - `python-dotenv`, `Pillow`, Bootstrap 5 + Bootstrap Icons (CDN)
 
 ## Setup
@@ -150,24 +131,48 @@ end through every layer of the system:
    pip install -r requirements.txt
    ```
 
-4. Create a Supabase project. In **Project Settings → Database → Connection
-   string (Session pooler)** copy the connection details. Create a `.env` file in
-   the project root (beside `manage.py`) with:
+4. Choose a database option.
+
+   **Option 1 — Local SQLite (no setup, recommended for a quick checkout).**
+   Do **not** create a `.env` file. With no `.env` and no `DB_*` environment
+   variables, `assettrack/settings.py` detects that no external database is
+   configured and points Django at a local `db.sqlite3` file. It also enables
+   `DEBUG` and uses a development-only secret key so the project runs without
+   credentials. Run:
+
+   ```bash
+   python manage.py migrate
+   ```
+
+   `migrate` creates `db.sqlite3` on first run, and all data stays in that file
+   on your machine. Nothing is sent to Supabase. Continue to step 5 to start
+   the server.
+
+   **Option 2 — Supabase / external PostgreSQL.** Create a Supabase project,
+   then in **Project Settings → Database → Connection string (Session pooler)**
+   copy the connection details. Create a `.env` file in the project root
+   (beside `manage.py`) with:
 
    ```env
    DJANGO_SECRET_KEY=replace-with-a-long-random-string
-   DJANGO_DEBUG=True
+   DJANGO_DEBUG=False
    DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost
    DB_NAME=postgres
    DB_USER=postgres.your-project-ref
    DB_PASSWORD=your-supabase-password
    DB_HOST=aws-1-xxx.pooler.supabase.com
    DB_PORT=6543
+   DB_SSLMODE=require
    ```
 
    Generate a secret key with
    `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
-   The `.env` file is gitignored and must never be committed.
+   The `.env` file is gitignored and must never be committed. Leave
+   `DB_SSLMODE` unset for a local Postgres server; set it to `require` for
+   hosted databases such as Supabase. To use a different Django database
+   backend, set `DB_ENGINE` (for example `django.db.backends.mysql`) and
+   install that backend's driver yourself; failure to do so is the only case
+   where `pip install -r requirements.txt` alone is not enough.
 
 5. Apply migrations and start the server:
 
@@ -176,11 +181,14 @@ end through every layer of the system:
    python manage.py runserver
    ```
 
-   Open http://127.0.0.1:8000/ — you will be redirected to the login page.
+   `migrate` creates `db.sqlite3` automatically in the zero-config setup and
+   seeds the two Test Accounts listed below. Open http://127.0.0.1:8000/ — you
+   will be redirected to the login page.
 
-6. Register one **IT Admin** and one **Employee** account through the UI. Log in
-   as the admin to set up the company; employees join using the company code shown
-   on the admin Company page.
+6. Log in with one of the seeded Test Accounts below, or register your own
+   **IT Admin** and **Employee** accounts through the UI. Log in as the admin to
+   set up the company; employees join using the company code shown on the admin
+   Company page.
 
 7. Run the automated test suite (uses a fast isolated SQLite test database; production/Supabase data is completely unaffected):
 
@@ -213,9 +221,11 @@ DB_USER=postgres.your-project-ref
 DB_PASSWORD=your-supabase-password
 DB_HOST=aws-1-xxx.pooler.supabase.com
 DB_PORT=6543
+DB_SSLMODE=require
 ```
 
-Generate a real secret key with
+`DB_SSLMODE` is optional and only applies to PostgreSQL; omit it for a local
+Postgres server, or set it to `require` for Supabase. Generate a real secret key with
 `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
 Replace `DJANGO_ALLOWED_HOSTS` with the actual deployed hostname, or omit it on
 Render because `RENDER_EXTERNAL_HOSTNAME` is added automatically.
@@ -237,6 +247,11 @@ served by WhiteNoise.
 | --- | --- | --- | --- |
 | IT Admin | `admin_pd2` | `AssetTrack123!` | KMB |
 | Employee | `employee_pd2` | `AssetTrack123!` | KMB |
+
+With **Option 1** (no `.env`), `python manage.py migrate` creates these accounts
+and the `KMB` company automatically in `db.sqlite3`, so you can log in at
+`/accounts/login/` immediately. The data migration is skipped for
+Supabase/live databases and for the automated test suite.
 
 ## Documentation
 
