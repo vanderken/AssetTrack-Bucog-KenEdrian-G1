@@ -1,11 +1,6 @@
-# AssetTrack — Campus Equipment Borrowing System
+# AssetTrack — Internal IT Asset and Equipment Lending System for Small Businesses
 
-AssetTrack is a Django web application for a university department that lends
-laptops, projectors, cameras, microphones and other equipment to students and
-faculty for academic activities. It replaces paper logs and spreadsheets with a
-single auditable workflow. It runs locally with SQLite out of the box and can
-use PostgreSQL (e.g. Supabase) or another Django-supported database via
-environment variables.
+AssetTrack is a Django web application that helps small businesses track company equipment and manage its borrowing and return lifecycle. IT Admins manage inventory, review requests, assign equipment, record returns, and track maintenance. Employees join their company, request equipment, and view their own loans and requests. The system replaces paper logs and spreadsheets with an auditable workflow. It uses a relational database and supports role-based, company-scoped access.
 
 Users are split into two roles:
 
