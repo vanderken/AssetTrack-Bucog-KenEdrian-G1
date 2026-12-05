@@ -61,9 +61,9 @@ class Custom500Middleware:
         return self.get_response(request)
 
     def process_exception(self, request, exception):
-        if not settings.DEBUG:
-            return None
         if isinstance(exception, (Http404, PermissionDenied)):
             return None
         logger.exception("Unhandled server error on %s", request.path, exc_info=exception)
-        return render(request, "500.html", status=500)
+        if settings.DEBUG:
+            return render(request, "500.html", status=500)
+        return None

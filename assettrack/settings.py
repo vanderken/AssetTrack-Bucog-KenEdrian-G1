@@ -142,7 +142,14 @@ else:
         sslmode = os.environ.get("DB_SSLMODE", "").strip()
         if sslmode:
             default_db["OPTIONS"] = {"sslmode": sslmode}
-        default_db["CONN_MAX_AGE"] = 600
+        # Hosted poolers (Supabase/Supavisor transaction mode, port 6543) do
+        # not support prepared statements or long-lived connections. Keep
+        # connections short-lived by default; set DB_CONN_MAX_AGE=600 when
+        # connecting through a session pooler (port 5432).
+        default_db["CONN_MAX_AGE"] = int(
+            os.environ.get("DB_CONN_MAX_AGE", "0") or "0"
+        )
+        default_db["DISABLE_SERVER_SIDE_CURSORS"] = True
     DATABASES = {"default": default_db}
 
 # Django 5.1's BaseContext.__copy__ calls super().__copy__(), which fails on
@@ -180,8 +187,65 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_STORAGE = "whitenoise.storage.CompressedStaticFilesStorage"
 
-MEDIA_URL = "media/"
+MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+supabase_storage_values = {
+    "SUPABASE_S3_ENDPOINT": os.environ.get("SUPABASE_S3_ENDPOINT", "").strip(),
+    "SUPABASE_S3_REGION": os.environ.get("SUPABASE_S3_REGION", "").strip(),
+    "SUPABASE_S3_ACCESS_KEY_ID": (
+        os.environ.get("SUPABASE_S3_ACCESS_KEY_ID", "").strip()
+        or os.environ.get("SUPABASE_S3_ACCESS_KEY", "").strip()
+    ),
+    "SUPABASE_S3_SECRET_ACCESS_KEY": (
+        os.environ.get("SUPABASE_S3_SECRET_ACCESS_KEY", "").strip()
+        or os.environ.get("SUPABASE_S3_SECRET_KEY", "").strip()
+    ),
+}
+supabase_storage_configured = any(supabase_storage_values.values())
+
+if supabase_storage_configured:
+    missing_storage_values = [
+        name for name, value in supabase_storage_values.items() if not value
+    ]
+    if missing_storage_values and os.environ.get("RENDER", "").lower() == "true":
+        missing_names = [
+            "SUPABASE_S3_ACCESS_KEY_ID or SUPABASE_S3_ACCESS_KEY"
+            if name == "SUPABASE_S3_ACCESS_KEY_ID"
+            else "SUPABASE_S3_SECRET_ACCESS_KEY or SUPABASE_S3_SECRET_KEY"
+            if name == "SUPABASE_S3_SECRET_ACCESS_KEY"
+            else name
+            for name in missing_storage_values
+        ]
+        raise RuntimeError(
+            "Incomplete Supabase Storage configuration. Missing: "
+            + ", ".join(missing_names)
+        )
+
+if supabase_storage_configured and not missing_storage_values:
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "access_key": supabase_storage_values["SUPABASE_S3_ACCESS_KEY_ID"],
+                "secret_key": supabase_storage_values["SUPABASE_S3_SECRET_ACCESS_KEY"],
+                "bucket_name": os.environ.get(
+                    "SUPABASE_STORAGE_BUCKET", "maintenance-photos"
+                ).strip(),
+                "endpoint_url": supabase_storage_values["SUPABASE_S3_ENDPOINT"],
+                "region_name": supabase_storage_values["SUPABASE_S3_REGION"],
+                "addressing_style": "path",
+                "signature_version": "s3v4",
+                "querystring_auth": True,
+                "querystring_expire": 3600,
+                "file_overwrite": False,
+                "default_acl": None,
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        },
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

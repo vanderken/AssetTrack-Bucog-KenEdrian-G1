@@ -1,7 +1,7 @@
 from django.conf import settings
-from django.conf.urls.static import static
 from django.urls import include, path, re_path
 from django.views.generic import RedirectView
+from django.views.static import serve as serve_media
 
 from .admin_site import assettrack_admin
 from .views import page_not_found, server_error, permission_denied
@@ -18,7 +18,15 @@ urlpatterns = [
     path("", RedirectView.as_view(pattern_name="accounts:login", permanent=False)),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# User-uploaded files (profile photos, maintenance photos) are served by
+# Django in every environment. Render's local disk is ephemeral, so uploads
+# survive until the next deploy/restart; use object storage for permanence.
+urlpatterns += [
+    re_path(
+        r"^media/(?P<path>.*)$",
+        serve_media,
+        {"document_root": settings.MEDIA_ROOT},
+    )
+]
 
 urlpatterns += [re_path(r"^.*$", page_not_found)]
