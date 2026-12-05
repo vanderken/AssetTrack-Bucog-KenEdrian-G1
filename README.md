@@ -7,6 +7,13 @@ single auditable workflow. It runs locally with SQLite out of the box and can
 use PostgreSQL (e.g. Supabase) or another Django-supported database via
 environment variables.
 
+## Live Deployment
+
+- **Live app:** https://assettrack-bucog-kenedrian-g1.onrender.com
+- **GitHub repository:** https://github.com/vanderken/AssetTrack-Bucog-KenEdrian-G1
+- **Hosting:** Render (free web service, Gunicorn + WhiteNoise)
+- **Database:** Supabase PostgreSQL
+
 Users are split into two roles:
 
 - **IT Admin (staff)** — maintains the equipment inventory and releases, receives
@@ -222,13 +229,49 @@ DB_PASSWORD=your-supabase-password
 DB_HOST=aws-1-xxx.pooler.supabase.com
 DB_PORT=6543
 DB_SSLMODE=require
+DB_CONN_MAX_AGE=0
+SEED_DEMO_DATA=True
 ```
 
 `DB_SSLMODE` is optional and only applies to PostgreSQL; omit it for a local
-Postgres server, or set it to `require` for Supabase. Generate a real secret key with
+Postgres server, or set it to `require` for Supabase. `DB_CONN_MAX_AGE=0` is the
+safe default for Supabase's transaction pooler (port `6543`); use `600` only with
+the session pooler (port `5432`). `SEED_DEMO_DATA=True` makes the build create the
+company, one account per role and the sample borrowing data (the command is
+idempotent). Generate a real secret key with
 `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
-Replace `DJANGO_ALLOWED_HOSTS` with the actual deployed hostname, or omit it on
-Render because `RENDER_EXTERNAL_HOSTNAME` is added automatically.
+Replace `DJANGO_ALLOWED_HOSTS` with the actual deployed hostname. On Render,
+`RENDER_EXTERNAL_HOSTNAME` is added automatically, so the variable can be left
+unset.
+
+### Maintenance photo storage
+
+Maintenance and profile photos use Supabase Storage when the following values
+are set on the hosting service. The bucket `maintenance-photos` should remain
+private. In Supabase Storage settings, enable the S3 connection and generate an
+S3 access key pair. Copy the endpoint and region shown there, then add these
+variables to Render:
+
+| Variable | Value |
+| --- | --- |
+| `SUPABASE_STORAGE_BUCKET` | `maintenance-photos` |
+| `SUPABASE_S3_ENDPOINT` | The S3 endpoint from Supabase Storage settings, usually `https://<project-ref>.storage.supabase.co/storage/v1/s3` |
+| `SUPABASE_S3_REGION` | The S3 region shown in Supabase Storage settings |
+| `SUPABASE_S3_ACCESS_KEY` | The generated S3 access key ID |
+| `SUPABASE_S3_SECRET_KEY` | The generated S3 secret access key |
+
+Keep both S3 keys only in Render environment variables. The S3 keys have broad
+Storage access and must never be committed or placed in browser code. Django
+creates temporary signed links for photos in this private bucket. Without all
+four S3 connection values, local development stores uploads in the local media
+folder.
+
+To seed an already-deployed database without a rebuild, open the Render Shell
+and run:
+
+```bash
+python manage.py seed_demo_data
+```
 
 On Render, use these commands:
 
@@ -252,6 +295,18 @@ With **Option 1** (no `.env`), `python manage.py migrate` creates these accounts
 and the `KMB` company automatically in `db.sqlite3`, so you can log in at
 `/accounts/login/` immediately. The data migration is skipped for
 Supabase/live databases and for the automated test suite.
+
+For a hosted database, run the seeding command once:
+
+```bash
+python manage.py seed_demo_data
+```
+
+It creates or refreshes the same two accounts, the `KMB` company, five sample
+devices (laptop, projector, camera, microphone, tablet), an active loan, a
+pending request, a returned loan and an open maintenance log so every part of the
+borrowing lifecycle can be demonstrated. Set `SEED_DEMO_DATA=True` on Render to
+run it automatically during the build.
 
 ## Documentation
 

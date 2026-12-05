@@ -60,7 +60,15 @@ Add these in the **Environment Variables** section. Use **Add Environment Variab
 | `DB_USER` | Your Supabase pooler user, usually `postgres.<project-ref>` |
 | `DB_PASSWORD` | Your Supabase database password |
 | `DB_HOST` | Your Supabase transaction pooler host, for example `aws-1-xx-xx.pooler.supabase.com` |
-| `DB_PORT` | `6543` |
+| `DB_PORT` | `6543` (transaction pooler) or `5432` (session pooler) |
+| `DB_SSLMODE` | `require` |
+| `DB_CONN_MAX_AGE` | `0` for port `6543`; `600` for port `5432` |
+| `SEED_DEMO_DATA` | `True` to create the demo company, test accounts and sample data during the build |
+| `SUPABASE_STORAGE_BUCKET` | `maintenance-photos` |
+| `SUPABASE_S3_ENDPOINT` | The S3 endpoint shown in Supabase Storage settings |
+| `SUPABASE_S3_REGION` | The S3 region shown in Supabase Storage settings |
+| `SUPABASE_S3_ACCESS_KEY` | The generated Supabase S3 access key ID |
+| `SUPABASE_S3_SECRET_KEY` | The generated Supabase S3 secret access key |
 
 Generate the secret key locally:
 
@@ -72,13 +80,16 @@ Copy the printed value into `DJANGO_SECRET_KEY`. Do not reuse the placeholder `r
 
 ## 4. Deploy
 
-1. Confirm the branch contains commit `518b71f`.
+1. Confirm the selected branch is `main`.
 2. Confirm the build and start commands match the values above.
 3. Confirm all environment variables are filled in.
 4. Click **Deploy web service**.
 
-During the build, `deploy.sh` will run Django checks, migrations, and `collectstatic`.
-Static files are served by WhiteNoise.
+During the build, `deploy.sh` will run Django checks, migrations,
+`collectstatic` and, when `SEED_DEMO_DATA=True`, the demo data seeder. Static
+files are served by WhiteNoise. With the Supabase S3 variables configured,
+uploaded photos are saved in the private `maintenance-photos` bucket and served
+through temporary signed links.
 
 ## 5. Quick check after deployment
 
@@ -95,3 +106,8 @@ https://<your-render-host>.onrender.com/this-page-does-not-exist/
 ```
 
 You should see the custom AssetTrack 404 page, not a Django debug page.
+
+Then log in with the test accounts from the README (`admin_pd2` and
+`employee_pd2`, password `AssetTrack123!`) and confirm the sample devices and
+borrowing records are visible. If they are missing, run
+`python manage.py seed_demo_data` in the Render Shell.
