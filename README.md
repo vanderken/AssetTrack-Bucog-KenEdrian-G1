@@ -29,27 +29,17 @@ application.
 
 | SDD ID | Feature | Status |
 | --- | --- | --- |
-| F-01 | Accounts, roles and profiles | Working |
-| F-02 | Company records and join-code membership | Working |
-| F-03 | Equipment and category inventory (Create / Read / Update / Delete) | Working |
-| F-04 | Borrowing request and approval queue | Working |
-| F-05 | Approval, rejection and direct assignment | Working |
-| F-06 | Return recording with condition and due date | Working |
-| F-07 | Maintenance logging and resolution workflow | Working |
-| F-08 | Usage, overdue and recently-returned reports | Working |
-| F-09 | Admin-configurable self-checkout and overdue settings | Working |
-| F-10 | Company registration requests and platform administration | Working |
+| F-01 | Accounts, roles | Working |
+| F-02 | Company and membership | Working |
+| F-03 | Equipment Inventory | Working |
+| F-04 | Borrowing request  | Working |
+| F-05 | Approval and assignment | Working |
+| F-06 | Return and Condition | Working |
+| F-07 | Maintenance log| Working |
+| F-08 | Reports and overdue| Working |
+| F-09 | System settings | Working |
+| F-10 | Company Registration and Platform Control | Working |
 
-The SDD's section 1.7 describes the earlier PD2 increment; the F-01–F-10 feature
-branches listed above supersede that wording. System settings is stored as a
-single row with `id = 1`. Its overdue threshold sets the default loan due date,
-and overdue reports flag active loans once that due date has passed. Django
-admin records are company-scoped, while the dedicated **System Settings** page
-is the supported configuration screen. `/admin/` opens the custom AssetTrack
-Administration console; it uses the same navigation, cards, tables and dark
-theme as the rest of the application rather than the stock Django admin skin.
-
-Accounts, roles and profiles are implemented. Categories are managed under **Categories** with add, edit and protected deletion. Borrowing requests require an available company device or a new-model name, and record the purpose and request timestamp. Approval and direct assignment are transactional and reject any device that already has an active checkout. Returns require an explicit condition on both the active-loan and overdue-report screens, and the database rejects a returned checkout with a blank condition. Maintenance logs require a description, accept an optional photo up to 5 MB, and a device returns to service only after every open log is resolved.
 
 ## Core Feature — Equipment Borrowing Lifecycle (Vertical Slice)
 
@@ -110,8 +100,7 @@ end through every layer of the system:
 ## Tech Stack
 
 - Python 3.12+, Django 5.1.5
-- SQLite by default; PostgreSQL via Supabase (`psycopg[binary]`) when configured
-- `python-dotenv`, `Pillow`, Bootstrap 5 + Bootstrap Icons (CDN)
+- PostgreSQL via Supabase
 
 ## Setup
 
@@ -213,6 +202,8 @@ end through every layer of the system:
    python manage.py test accounts.tests.StandardFeatureRegressionTests
    ```
 
+
+
 ## Deployment
 
 Set these environment variables on the host. Do not commit `.env`.
@@ -310,8 +301,7 @@ run it automatically during the build.
 
 ## Documentation
 
-- `docs/AssetTrack-Bucog-KenEdrian-G1-PD3.pdf` — Project Development 3 Hardening Report (PDF).
-- `docs/AssetTrack-Bucog-KenEdrian-G1-PD3.docx` — Project Development 3 Hardening Report (editable source).
-- `docs/AssetTrack-Bucog-KenEdrian-G1-PD2.pdf` — Project Development 2
-  Implementation / Completion Report.
-- `docs/AssetTrack-Bucog-KenEdrian-G1-PD2-filled.docx` — editable report source.
+- `docs/AssetTrack-Bucog-KenEdrian-G1-Progress.pdf` — Project progress report.
+- `docs/AssetTrack-Bucog-KenEdrian-G1-PD2.pdf` and `docs/AssetTrack-Bucog-KenEdrian-G1-PD2.docx` — Project Development 2 report.
+- `docs/AssetTrack-Bucog-KenEdrian-G1-PD3.pdf` and `docs/AssetTrack-Bucog-KenEdrian-G1-PD3.docx` — Project Development 3 hardening report.
+- `docs/AssetTrack-Bucog-KenEdrian-G1-SDD.pdf` and `docs/AssetTrack-Bucog-KenEdrian-G1-SDD.docx` — Software Design Document.
