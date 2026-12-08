@@ -100,7 +100,8 @@ end through every layer of the system:
 ## Tech Stack
 
 - Python 3.12+, Django 5.1.5
-- PostgreSQL via Supabase
+- SQLite by default; PostgreSQL via Supabase (psycopg[binary]) when configured
+- `python-dotenv`, `Pillow`, Bootstrap 5 + Bootstrap Icons (CDN)
 
 ## Setup
 
